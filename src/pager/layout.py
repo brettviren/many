@@ -295,7 +295,9 @@ class _Layout:
             [self.spans(r[c] if c < len(r) else [], head if n < len(block.head) else PLAIN) for c in range(columns)]
             for n, r in enumerate(rows)
         ]
-        natural = [max(max((self.measure(x) for x in _split_breaks(r[c])), default=0) for r in cells) for c in range(columns)]
+        natural = [
+            max(max((self.measure(x) for x in _split_breaks(r[c])), default=0) for r in cells) for c in range(columns)
+        ]
         natural = [max(1, n) for n in natural]
         smallest = [
             max(1, *(self.measure(w) for r in cells for w in _words(r[c]) if w)) if any(r[c] for r in cells) else 1
@@ -347,7 +349,9 @@ class _Layout:
         lines = []
         if job.path:
             try:
-                lines = self.picture(job.path, width, block.lang, screen_fraction=1.0, small=0, scale=1.3 if engine == "math" else 1)
+                lines = self.picture(
+                    job.path, width, block.lang, screen_fraction=1.0, small=0, scale=1.3 if engine == "math" else 1
+                )
             except (PagerError, OSError) as err:
                 job.error = str(err)
         if lines:

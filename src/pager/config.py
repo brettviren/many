@@ -28,7 +28,9 @@ OPTIONS = {
     "watch": Opt(False, "Refresh the view when the file changes."),
     "watch_interval": Opt(0.3, "Seconds between checks for file changes in watch mode."),
     "theme.name": Opt("default", "Color theme. See `pager config themes`."),
-    "theme.variant": Opt("auto", "Theme variant. Auto asks the terminal for its background.", ("auto", "dark", "light")),
+    "theme.variant": Opt(
+        "auto", "Theme variant. Auto asks the terminal for its background.", ("auto", "dark", "light")
+    ),
     "terminal.graphics": Opt("auto", "Use the kitty graphics protocol.", ("auto", "on", "off")),
     "terminal.text_size": Opt("auto", "Use the kitty text sizing protocol.", ("auto", "on", "off")),
     "terminal.timeout": Opt(0.4, "Seconds to wait for the terminal to describe itself."),
@@ -51,13 +53,19 @@ OPTIONS = {
     "diagram.mermaid": Opt(["mmdc"], "Command for mermaid."),
     "diagram.plantuml": Opt(["plantuml"], "Command for PlantUML."),
     "diagram.timeout": Opt(30.0, "Seconds before giving up on a diagram."),
-    "typeset.pdf_engine": Opt("pdflatex", "LaTeX engine used by pandoc and latexmk.", ("pdflatex", "xelatex", "lualatex")),
+    "typeset.pdf_engine": Opt(
+        "pdflatex", "LaTeX engine used by pandoc and latexmk.", ("pdflatex", "xelatex", "lualatex")
+    ),
     "typeset.latexmk_args": Opt(["-norc"], "Extra latexmk arguments. -norc stops project latexmkrc code from running."),
-    "typeset.pandoc_args": Opt(["-V", "geometry:margin=2.5cm", "-V", "colorlinks"], "Extra pandoc arguments when making PDF."),
+    "typeset.pandoc_args": Opt(
+        ["-V", "geometry:margin=2.5cm", "-V", "colorlinks"], "Extra pandoc arguments when making PDF."
+    ),
     "typeset.invert": Opt(False, "Invert page colors when the terminal background is dark."),
     "typeset.timeout": Opt(120.0, "Seconds before giving up on typesetting."),
     "typeset.resolution": Opt(2.0, "Page raster resolution relative to its size on screen."),
-    "highlight.engine": Opt("pygments", "Syntax highlighter. `pygments`, `emacs` or a name under [highlight.commands]."),
+    "highlight.engine": Opt(
+        "pygments", "Syntax highlighter. `pygments`, `emacs` or a name under [highlight.commands]."
+    ),
     "highlight.max_bytes": Opt(2_000_000, "Larger files are shown without highlighting."),
     "search.case": Opt("smart", "Case sensitivity of searches.", ("smart", "ignore", "sensitive")),
     "search.fuzzy_gap": Opt(8, "Most characters skipped between two typed characters of a fuzzy search."),
@@ -71,13 +79,13 @@ OPTIONS = {
 
 # Tables whose keys the user chooses.
 TABLES = {
-    "keys": "Key bindings: \"KEY\" = \"command\". An empty command removes a binding.",
-    "types": "File types by name pattern: \"*.foo\" = \"python\".",
-    "pipelines": "Pipeline per file type: markdown = \"pdf\".",
-    "custom_pipelines": "Named pipelines: NAME = {input = \"TYPE\", stages = [\"STAGE\", ...]}.",
-    "stages": "Command stages: NAME = {input = \"KIND\", output = \"KIND\", command = [\"prog\", \"{in}\", \"{out}\"]}.",
-    "highlight.languages": "Highlighter per language: org = \"emacs\".",
-    "highlight.commands": "External highlighters writing ANSI: bat = [\"bat\", \"--color=always\", \"-p\", \"-l{lang}\"].",
+    "keys": 'Key bindings: "KEY" = "command". An empty command removes a binding.',
+    "types": 'File types by name pattern: "*.foo" = "python".',
+    "pipelines": 'Pipeline per file type: markdown = "pdf".',
+    "custom_pipelines": 'Named pipelines: NAME = {input = "TYPE", stages = ["STAGE", ...]}.',
+    "stages": 'Command stages: NAME = {input = "KIND", output = "KIND", command = ["prog", "{in}", "{out}"]}.',
+    "highlight.languages": 'Highlighter per language: org = "emacs".',
+    "highlight.commands": 'External highlighters writing ANSI: bat = ["bat", "--color=always", "-p", "-l{lang}"].',
 }
 
 _BUILTIN_TABLES = {

@@ -2,6 +2,7 @@
 
 import json
 import os
+import time
 
 from . import paths
 from .errors import ToolError
@@ -123,7 +124,12 @@ def stop(cfg):
     found = daemons()
     for path in found:
         try:
-            run(["emacsclient", "-s", path, "-e", "(kill-emacs)"], timeout=10)
+            run(["emacsclient", "-s", path, "-e", "(pager-quit)"], timeout=10)
         except ToolError:
-            pass  # the connection closes before a reply
+            pass  # it may exit before it replies
+    end = time.monotonic() + 10
+    while any(_alive(path) for path in found):
+        if time.monotonic() > end:
+            raise ToolError("the Emacs daemon did not exit")
+        time.sleep(0.02)
     return len(found)

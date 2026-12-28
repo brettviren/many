@@ -21,7 +21,7 @@ Repository = "https://github.com/brettviren/pager"
 pager = "pager.__main__:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pyte>=0.8", "pytest>=8", "pytest-xdist>=3", "ruff>=0.6"]
 
 [build-system]
 requires = ["hatchling"]
@@ -32,9 +32,10 @@ packages = ["src/pager"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 src = ["src"]
 
 [tool.ruff.lint]

@@ -147,7 +147,9 @@ class _Reader:
             start = cur.at
             body = self.blocks(cur, "list_item_close")
             # markdown-it marks the paragraphs of tight lists as hidden.
-            tight &= all(t.hidden for t in cur.tokens[start : cur.at] if t.type == "paragraph_open" and t.level == item.level + 1)
+            tight &= all(
+                t.hidden for t in cur.tokens[start : cur.at] if t.type == "paragraph_open" and t.level == item.level + 1
+            )
             check = None
             if body and isinstance(body[0], Para) and body[0].runs:
                 run = body[0].runs[0]
@@ -268,5 +270,3 @@ class _Reader:
         from .html import parse_fragment
 
         return parse_fragment(text, self)
-
-

@@ -391,7 +391,9 @@ class Viewer:
             self.load_image(image)
         text = f" {error or 'loading'}: {image.label} " if error else f" {image.label} … "
         style = self.ctx.theme.document("error" if error else "placeholder")
-        frame.rows[row + count // 2] = prefix + T.encode([Span(fit(clean(text), self.ctx.cols - col), style)], self.mode)
+        frame.rows[row + count // 2] = prefix + T.encode(
+            [Span(fit(clean(text), self.ctx.cols - col), style)], self.mode
+        )
 
     def load_image(self, image):
         from .images import probe
@@ -434,7 +436,9 @@ class Viewer:
         left = []
         if self.message:
             style = theme("status.error" if self.message_error else "status.message")
-            left.append(Span(" " + clean(self.message.replace("\n", " ")) + " ", style if self.mode != "none" else base))
+            left.append(
+                Span(" " + clean(self.message.replace("\n", " ")) + " ", style if self.mode != "none" else base)
+            )
         elif self.sequence or self.number:
             left.append(Span(f" {self.number}{' '.join(self.sequence)}", name))
         elif self.cfg["status"] == "minimal":
@@ -738,7 +742,16 @@ class Viewer:
         now = state.source.stat()
         old = state.source.signature
         text = state.filetype.name in ("text", "ansi") and store is not None and hasattr(store, "feed")
-        if text and not fresh and not state.source.packed and not store.squeeze and now and old and now[2] == old[2] and now[1] >= old[1] == store.size:
+        if (
+            text
+            and not fresh
+            and not state.source.packed
+            and not store.squeeze
+            and now
+            and old
+            and now[2] == old[2]
+            and now[1] >= old[1] == store.size
+        ):
             # A growing log: add what is new.
             with open(state.source.path, "rb") as fp:
                 fp.seek(store.size)
@@ -825,7 +838,11 @@ class Viewer:
     def run(self, commands=()):
         """Show the first file and handle input until the user quits."""
         old = {}
-        for sig, handler in ((signal.SIGWINCH, self.on_resize), (signal.SIGTERM, self.on_term), (signal.SIGHUP, self.on_term)):
+        for sig, handler in (
+            (signal.SIGWINCH, self.on_resize),
+            (signal.SIGTERM, self.on_term),
+            (signal.SIGHUP, self.on_term),
+        ):
             old[sig] = signal.signal(sig, handler)
         try:
             for name, args in commands:
@@ -1105,7 +1122,11 @@ class Viewer:
         return self.say(f"Pipeline: {name}") if not self.message_error or not self.message else None
 
     def do_next_pipeline(self, _):
-        self.switch_pipeline(lambda names: names[(names.index(self.file.pipeline) + 1) % len(names)] if self.file.pipeline in names else names[0])
+        self.switch_pipeline(
+            lambda names: (
+                names[(names.index(self.file.pipeline) + 1) % len(names)] if self.file.pipeline in names else names[0]
+            )
+        )
 
     def do_toggle_typeset(self, _):
         from .pipeline import pipelines
@@ -1273,7 +1294,7 @@ def moved(old, new, top, sub):
     """Where a position of the old view is in an edited version of it.
 
     Lines before the first difference and after the last one are the same, so
-    the position moves with them.  Within the change it stays put.
+    the position moves with them.  Between those, look for the same text.
     """
 
     def same(a, b):
@@ -1291,7 +1312,30 @@ def moved(old, new, top, sub):
         tail += 1
     if top >= a - tail:
         return top + b - a, sub
-    return min(top, max(0, b - 1)), 0
+    return find_context(old, new, top, head, b - tail) or (min(top, max(0, b - 1)), 0)
+
+
+def find_context(old, new, top, start, end):
+    """Find where the text at `top` went, within lines of the new view."""
+    for off in (*range(12), *range(-1, -6, -1)):
+        at = top + off
+        if not 0 <= at < len(old) or not old.line(at).text.strip():
+            continue
+        text = old.line(at).text
+        best = None
+        for i in range(start, end):
+            if new.line(i).text != text:
+                continue
+            # Prefer the place whose surroundings are most alike.
+            score = sum(
+                0 <= at + d < len(old) and 0 <= i + d < len(new) and old.line(at + d).text == new.line(i + d).text
+                for d in range(-6, 7)
+            )
+            if best is None or (score, -abs(i - at)) > best[0]:
+                best = (score, -abs(i - at)), i
+        if best:
+            return max(0, best[1] - off), 0
+    return None
 
 
 def help_document(keymap):
@@ -1449,12 +1493,16 @@ class Isearch(Entry):
         self.count = ""
 
     def spans(self, theme, cols):
-        label = ("Failing fuzzy" if self.failing else "Fuzzy") + (" search" if self.direction > 0 else " search backward")
+        label = ("Failing fuzzy" if self.failing else "Fuzzy") + (
+            " search" if self.direction > 0 else " search backward"
+        )
         style = theme("error" if self.failing else "prompt")
         return [Span(f"{label}: ", style), Span(clean(self.text), PLAIN), Span(self.count, theme("meta"))]
 
     def column(self):
-        label = ("Failing fuzzy" if self.failing else "Fuzzy") + (" search" if self.direction > 0 else " search backward")
+        label = ("Failing fuzzy" if self.failing else "Fuzzy") + (
+            " search" if self.direction > 0 else " search backward"
+        )
         return len(label) + 2 + text_width(clean(self.text[: self.pos]))
 
     def update(self, origin):

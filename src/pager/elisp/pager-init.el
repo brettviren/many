@@ -8,6 +8,7 @@
 
 (require 'cl-lib)
 (require 'json)
+(require 'server)
 
 (setq enable-local-variables nil
       enable-local-eval nil
@@ -30,7 +31,30 @@
                 (lambda ()
                   (when (and (> pager-idle-timeout 0)
                              (> (- (float-time) pager--last-use) pager-idle-timeout))
-                    (kill-emacs))))
+                    (pager-quit))))
+
+;; Keep all state apart from that of the user's own Emacs.
+(let ((folder (expand-file-name "pager/emacs/" (or (getenv "XDG_STATE_HOME") "~/.local/state"))))
+  (make-directory folder t)
+  (setq user-emacs-directory folder))
+
+(defvar org-element-use-cache)
+(defvar org-persist-directory)
+(defvar org-id-track-globally)
+(setq org-element-use-cache nil
+      org-persist-directory (expand-file-name "org-persist" user-emacs-directory)
+      org-id-track-globally nil)
+
+(defun pager-quit ()
+  "Exit without the hooks of packages, which may write files or ask."
+  (run-with-timer 0 nil
+                  (lambda ()
+                    (when (stringp server-name)
+                      (ignore-errors (delete-file (expand-file-name server-name server-socket-dir))))
+                    (let ((kill-emacs-hook nil)
+                          (kill-emacs-query-functions nil))
+                      (kill-emacs))))
+  t)
 
 ;;; Highlighting
 
@@ -187,6 +211,7 @@
 (defvar org-html-head-include-default-style)
 (defvar org-export-with-broken-links)
 (defvar org-export-with-toc)
+(defvar org-export-with-section-numbers)
 (defvar org-html-with-latex)
 (defvar org-latex-src-block-backend)
 
@@ -206,6 +231,7 @@ Relative names in the file are relative to FOLDER."
         (org-export-with-broken-links t)
         (org-html-with-latex 'verbatim)
         (org-export-with-toc (string= backend "latex"))
+        (org-export-with-section-numbers (string= backend "latex"))
         (org-latex-src-block-backend 'verbatim)
         (coding-system-for-read 'utf-8-unix)
         (coding-system-for-write 'utf-8-unix)

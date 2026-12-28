@@ -92,9 +92,7 @@ class Cache:
         import sqlite3
 
         try:
-            db.execute(
-                "insert or replace into entry values(?,?,?,?)", (key, value, len(value), int(time.time()))
-            )
+            db.execute("insert or replace into entry values(?,?,?,?)", (key, value, len(value), int(time.time())))
         except sqlite3.Error:
             pass
 

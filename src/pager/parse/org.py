@@ -186,9 +186,7 @@ class _Reader:
                     continue
             elif first == ":":
                 if m := _DRAWER.match(line):
-                    stop = next(
-                        (i for i in range(at + 1, end) if lines[i].strip().lower() == ":end:"), None
-                    )
+                    stop = next((i for i in range(at + 1, end) if lines[i].strip().lower() == ":end:"), None)
                     if stop is not None:
                         flush()
                         if self.drawers:
@@ -251,7 +249,9 @@ class _Reader:
                 continue
             if m := _LINK_LINE.match(line):
                 path = self.local_image(m[1])
-                alone = not para and (at + 1 >= end or not lines[at + 1].strip() or attrs or _LINK_LINE.match(lines[at + 1]))
+                alone = not para and (
+                    at + 1 >= end or not lines[at + 1].strip() or attrs or _LINK_LINE.match(lines[at + 1])
+                )
                 if path and alone:
                     add(Image(path, alt=os.path.basename(path)), at)
                     at += 1

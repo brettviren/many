@@ -173,7 +173,23 @@ def _pdf_page(path, page, width, out):
     if have("pdftoppm"):
         stem = out.removesuffix(".png")
         n = str(page)
-        run(["pdftoppm", "-png", "-singlefile", "-f", n, "-l", n, "-scale-to-x", str(width), "-scale-to-y", "-1", path, stem])
+        run(
+            [
+                "pdftoppm",
+                "-png",
+                "-singlefile",
+                "-f",
+                n,
+                "-l",
+                n,
+                "-scale-to-x",
+                str(width),
+                "-scale-to-y",
+                "-1",
+                path,
+                stem,
+            ]
+        )
     elif have("mutool"):
         run(["mutool", "draw", "-q", "-w", str(width), "-o", out, path, str(page)])
     else:

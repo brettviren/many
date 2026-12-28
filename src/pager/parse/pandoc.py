@@ -24,7 +24,20 @@ _ROLES = {
     "Emph": "italic", "Strong": "bold", "Strikeout": "strike", "Superscript": "sup", "Subscript": "sub",
     "Underline": "underline", "SmallCaps": None,
 }  # fmt: skip
+# Classes that Emacs gives to spans when it exports org to HTML.
+_SPAN_ROLES = {
+    "underline": ["underline"], "todo": ["todo"], "done": ["done"], "tag": ["tag"], "timestamp": ["timestamp"],
+    "smallcaps": [], "kbd": ["kbd"], "mark": ["search"],
+}  # fmt: skip
 _ALIGN = {"AlignLeft": "left", "AlignRight": "right", "AlignCenter": "center"}
+
+
+def _language(classes):
+    """Language of a code block from its classes, in pandoc's or org's style."""
+    for name in classes:
+        if name.startswith("src-"):
+            return name[4:]
+    return classes[0] if classes and classes[0] not in ("src", "example") else None
 
 
 def parse(tree, folder="."):
@@ -51,6 +64,8 @@ class _Reader:
                 runs = [*runs, Run(" · "), *more]
             head.append(Para(runs, "meta"))
         body = self.blocks(tree["blocks"])
+        if title and body and isinstance(body[0], Heading) and plain(body[0].runs) == plain(title):
+            body = body[1:]  # HTML has its title in the page as well
         if self.notes:
             body.append(Rule())
             for n, note in enumerate(self.notes, 1):
@@ -88,8 +103,7 @@ class _Reader:
         if kind == "Header":
             return [Heading(c[0], self.inlines(c[2]))]
         if kind == "CodeBlock":
-            classes = c[0][1]
-            return [Code(c[1], classes[0] if classes else None)]
+            return [Code(c[1], _language(c[0][1]))]
         if kind == "RawBlock":
             return [] if c[0] == "html" else [Code(c[1], c[0])]
         if kind == "BlockQuote":
@@ -100,7 +114,9 @@ class _Reader:
             return [self.list(c[1], c[0][0])]
         if kind == "DefinitionList":
             return [
-                List([Item(self.blocks([b for d in defs for b in d]), term=self.inlines(t)) for t, defs in c], tight=True)
+                List(
+                    [Item(self.blocks([b for d in defs for b in d]), term=self.inlines(t)) for t, defs in c], tight=True
+                )
             ]
         if kind == "HorizontalRule":
             return [Rule()]
@@ -156,7 +172,9 @@ class _Reader:
                 for _, _, _, colspan, blocks in cells:
                     runs = []
                     for block in self.blocks(blocks):
-                        runs += ([Run("\n")] if runs else []) + list(getattr(block, "runs", None) or [Run(getattr(block, "text", None) or "")])
+                        runs += ([Run("\n")] if runs else []) + list(
+                            getattr(block, "runs", None) or [Run(getattr(block, "text", None) or "")]
+                        )
                     row += [runs] + [[]] * (colspan - 1)
                 out.append(row)
             return out
@@ -202,7 +220,8 @@ class _Reader:
                 self.notes.append(c)
                 add(f"[{len(self.notes)}]", "footnote")
             elif kind == "Span":
-                out += self.inlines(c[1], roles, href)
+                more = [r for name in c[0][1] for r in _SPAN_ROLES.get(name, ())]
+                out += self.inlines(c[1], (*roles, *more), href)
             elif kind == "Cite":
                 out += self.inlines(c[1], roles, href)
             elif kind == "RawInline" and c[0] != "html":

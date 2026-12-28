@@ -1,0 +1,178 @@
+import json
+import shutil
+import subprocess
+
+import pytest
+
+from pager.doc import Code, Heading, Image, Lines, List, Para, Quote, Rule, Table, plain
+from pager.parse import markdown, org, pandoc
+
+
+def kinds(document):
+    return [type(b).__name__ for b in document.blocks]
+
+
+def role_of(document, text):
+    for block in document.blocks:
+        for run in getattr(block, "runs", None) or ():
+            if run.text == text:
+                return run.roles
+    raise AssertionError(f"no run {text!r}")
+
+
+def test_markdown_blocks():
+    d = markdown.parse('# T\n\ntext\n\n> q\n\n---\n\n```py title="x"\na\n```\n\n| a |\n|--:|\n| 1 |\n')
+    assert kinds(d) == ["Heading", "Para", "Quote", "Rule", "Code", "Table"]
+    assert d.title == "T"
+    code = d.blocks[4]
+    assert (code.lang, code.text, code.caption) == ("py", "a", "x")
+    assert d.blocks[5].aligns == ["right"]
+
+
+def test_markdown_inline():
+    d = markdown.parse("**b** *i* `c` ~~s~~ $x^2$ <kbd>k</kbd> H<sub>2</sub>O [l](u) http://a.b/c\n")
+    for text, role in (
+        ("b", "bold"),
+        ("i", "italic"),
+        ("c", "code"),
+        ("s", "strike"),
+        ("x^2", "math"),
+        ("k", "kbd"),
+        ("2", "sub"),
+        ("l", "link"),
+        ("http://a.b/c", "link"),
+    ):
+        assert role in role_of(d, text)
+
+
+def test_markdown_lists_and_alerts():
+    d = markdown.parse("- [x] a\n- [ ] b\n  1. c\n\n> [!NOTE]\n> hey\n")
+    items = d.blocks[0].items
+    assert [i.check for i in items] == ["done", "todo"]
+    assert isinstance(items[1].blocks[1], List) and items[1].blocks[1].start == 1
+    assert d.blocks[1].kind == "note" and plain(d.blocks[1].blocks[0].runs) == "hey"
+
+
+def test_markdown_images(tmp_path):
+    d = markdown.parse("![a](x.png)\n\n![b](https://e.com/y.png)\n\n<p><img src='z.png' alt='c'></p>\n", str(tmp_path))
+    assert d.blocks[0].path == str(tmp_path / "x.png")
+    # Remote images are links, never fetched.
+    assert isinstance(d.blocks[1], Para) and d.blocks[1].runs[0].href == "https://e.com/y.png"
+    assert isinstance(d.blocks[2], Image) and d.blocks[2].alt == "c"
+
+
+def test_markdown_front_matter_and_footnotes():
+    d = markdown.parse("---\ntitle: X\nkey: 1\n---\n\na[^1]\n\n[^1]: note\n")
+    assert d.title == "X" and isinstance(d.blocks[0], Heading) and d.blocks[0].level == 0
+    assert d.blocks[1].text == "key: 1"
+    assert isinstance(d.blocks[-1], List) and isinstance(d.blocks[-2], Rule)
+
+
+ORG = """#+title: T
+#+author: A
+* TODO [#A] Head /it/ :x:y:
+SCHEDULED: <2026-01-02 Fri>
+:PROPERTIES:
+:ID: 1
+:END:
+Para *b* and =v= [[https://a.b][desc]] with a_{1} x^2 \\alpha.
+# comment
+
+- a
+  more
+  - nested
+- [X] b
+
+
+1. one
+2. two
+
+
+- term :: meaning
+
+| h | n |
+|---+---|
+| x | 1 |
+
+#+caption: cap
+#+BEGIN_SRC python :results x
+,* star
+def f(): pass
+#+END_SRC
+: fixed
+#+begin_warning
+Hot
+#+end_warning
+#+begin_verse
+one
+  two
+#+end_verse
+-----
+\\[ x \\]
+"""
+
+
+def test_org_blocks():
+    d = org.parse(ORG)
+    assert d.title == "T"
+    assert kinds(d) == [
+        "Heading",
+        "Para",
+        "Heading",
+        "Para",
+        "Para",
+        "List",
+        "List",
+        "List",
+        "Table",
+        "Code",
+        "Code",
+        "Quote",
+        "Lines",
+        "Rule",
+        "Code",
+    ]
+    head = d.blocks[2]
+    assert [r.roles for r in head.runs if r.text in ("TODO", "[A]", "it")] == [("todo",), ("priority",), ("italic",)]
+    assert plain(head.extra) == "x y"
+    bullets, numbers, terms, table, src, fixed, warning, verse, _, math = d.blocks[5:]
+    assert plain(bullets.items[0].blocks[0].runs) == "a more"
+    assert plain(bullets.items[0].blocks[1].items[0].blocks[0].runs) == "nested"
+    assert bullets.items[1].check == "done"
+    assert numbers.start == 1 and len(numbers.items) == 2
+    assert plain(terms.items[0].term) == "term"
+    assert len(table.head) == 1 and table.aligns == [None, "right"]
+    assert src.text.startswith("* star") and src.lang == "python" and src.caption == "cap"
+    assert fixed.text == "fixed"
+    assert isinstance(warning, Quote) and warning.kind == "warning"
+    assert isinstance(verse, Lines)
+    assert isinstance(math, Code) and math.lang == "math" and math.text.strip() == "x"
+
+
+def test_org_inline():
+    d = org.parse(ORG)
+    para = d.blocks[4]
+    found = {r.text: r.roles for r in para.runs}
+    assert found["b"] == ("bold",) and found["v"] == ("code",) and found["desc"] == ("link",)
+    assert found["1"] == ("sub",) and found["2"] == ("sup",)
+    assert "α" in plain(para.runs)
+
+
+def test_org_markup_needs_boundaries():
+    d = org.parse("a/b/c 2*3*4 snake_case_name /usr/bin/x and ~a~b\n")
+    assert plain(d.blocks[0].runs) == "a/b/c 2*3*4 snake_case_name /usr/bin/x and ~a~b"
+
+
+@pytest.mark.parametrize("text", ["", "*", "* ", "#+begin_src\nx", "- ", "|", ":x:", "[fn:1]", "\\begin{a}", "\\["])
+def test_org_survives_fragments(text):
+    org.parse(text)
+
+
+@pytest.mark.skipif(not shutil.which("pandoc"), reason="needs pandoc")
+def test_pandoc():
+    text = "# T\n\nA *b* [l](u).\n\n- x\n- y\n\n| a | b |\n|---|--:|\n| 1 | 2 |\n\n```c\nint x;\n```\n"
+    tree = json.loads(subprocess.run(["pandoc", "-t", "json"], input=text, capture_output=True, text=True).stdout)
+    d = pandoc.parse(tree)
+    assert kinds(d) == ["Heading", "Para", "List", "Table", "Code"]
+    table = next(b for b in d.blocks if isinstance(b, Table))
+    assert table.aligns == [None, "right"] and plain(table.rows[0][1]) == "2"

@@ -1,6 +1,7 @@
 """The command line."""
 
 import os
+import re
 import sys
 
 import click
@@ -137,7 +138,9 @@ def _config_options(command):
 
 def _ignored_options(command):
     for letter in _IGNORED:
-        command = click.option(f"-{letter}", f"ignored_{ord(letter)}", is_flag=True, hidden=True, expose_value=False)(command)
+        command = click.option(f"-{letter}", f"ignored_{ord(letter)}", is_flag=True, hidden=True, expose_value=False)(
+            command
+        )
     for letter in _IGNORED_ARG:
         command = click.option(f"-{letter}", f"ignored_{ord(letter)}", hidden=True, expose_value=False)(command)
     return command
@@ -145,12 +148,27 @@ def _ignored_options(command):
 
 @main.command(hidden=True)
 @click.argument("files", nargs=-1, type=click.Path())
-@click.option("-t", "--type", "kind", metavar="TYPE", shell_complete=complete_with(_all_types), help="Type or language of the content, instead of detecting it.")
-@click.option("-P", "--pipeline", metavar="NAME", shell_complete=complete_with(_all_pipelines), help="Pipeline to render with. See `pager info FILE`.")
+@click.option(
+    "-t",
+    "--type",
+    "kind",
+    metavar="TYPE",
+    shell_complete=complete_with(_all_types),
+    help="Type or language of the content, instead of detecting it.",
+)
+@click.option(
+    "-P",
+    "--pipeline",
+    metavar="NAME",
+    shell_complete=complete_with(_all_pipelines),
+    help="Pipeline to render with. See `pager info FILE`.",
+)
 @click.option("-T", "--typeset", is_flag=True, help="Typeset to PDF and show its pages.")
 @click.option("--theme", metavar="NAME", shell_complete=complete_with(_themes), help="Color theme.")
 @click.option("--dark/--light", "dark", default=None, help="Theme variant, instead of asking the terminal.")
-@click.option("--highlighter", metavar="NAME", shell_complete=complete_with(_engines), help="Syntax highlighting engine.")
+@click.option(
+    "--highlighter", metavar="NAME", shell_complete=complete_with(_engines), help="Syntax highlighting engine."
+)
 @click.option("--color", type=click.Choice(["auto", "always", "never"]), help="When to use color.")
 @click.option("--no-color", is_flag=True, help="Same as --color=never.")
 @click.option("--diagrams", type=click.Choice(["image", "code", "both"]), help="How to show diagram code blocks.")
@@ -314,7 +332,11 @@ def config_explain(keys):
     """Describe options: all of them, or KEYS and options below them."""
     cfg = config.load()
     names = [n for n in config.OPTIONS if not keys or any(n == k or n.startswith(k.rstrip(".") + ".") for k in keys)]
-    tables = [t for t in config.TABLES if not keys or any(t == k.rstrip(".") or t.startswith(k.rstrip(".") + ".") for k in keys)]
+    tables = [
+        t
+        for t in config.TABLES
+        if not keys or any(t == k.rstrip(".") or t.startswith(k.rstrip(".") + ".") for k in keys)
+    ]
     if not names and not tables:
         _known(keys[0])
     for name in names:
@@ -560,29 +582,30 @@ def cache_clear():
 # Start
 
 
+_HONOURED = ("--quit-if-one-screen", "--no-init", "--chop-long-lines", "--ignore-case", "--squeeze-blank-lines")
+
+
 def less_flags(text):
     """Options worth honouring from the LESS environment variable.
 
     Programs such as git and man set it for the pager that they start.
     """
-    out = []
-    for word in text.split():
-        if word.startswith("--"):
-            if word in ("--quit-if-one-screen", "--no-init", "--chop-long-lines", "--ignore-case", "--squeeze-blank-lines"):
+    out, at = [], 0
+    while at < len(text):
+        if text.startswith("--", at):
+            word = re.match(r"[^\s$]*", text[at:])[0]
+            if word in _HONOURED:
                 out.append(word)
+            at += len(word)
             continue
-        letters = word.lstrip("-")
-        for n, c in enumerate(letters):
-            if c in "FXSNiIs":
-                out.append("-" + c)
-            elif c == "x":
-                break
-            elif c == "P" or not (c.isalpha() or c in "+~"):
-                return out  # the rest is a prompt string
-            elif c in _IGNORED_ARG + "pDtT":
-                break
-            elif n == 0 and c == "+":
-                break
+        c = text[at]
+        at += 1
+        if c in "FXSNiIs":
+            out.append("-" + c)
+        elif c in "bhjxyz#":
+            at += re.match(r"\s*[\d.,-]*", text[at:]).end()  # a number
+        elif c in 'PDkoOptT"' or c == "+":
+            at += re.match(r"[^$]*\$?", text[at:]).end()  # text, ended by a dollar sign
     return out
 
 

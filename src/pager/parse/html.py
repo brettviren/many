@@ -12,7 +12,21 @@ _MARKS = {
     "b": "bold", "strong": "bold", "summary": "bold", "i": "italic", "em": "italic", "u": "underline",
     "s": "strike", "del": "strike", "sub": "sub", "sup": "sup", "kbd": "kbd", "code": "code", "tt": "code",
 }  # fmt: skip
-_BREAKS = {"p", "div", "details", "summary", "center", "section", "table", "tr", "dl", "dt", "dd", "figure", "figcaption"}
+_BREAKS = {
+    "p",
+    "div",
+    "details",
+    "summary",
+    "center",
+    "section",
+    "table",
+    "tr",
+    "dl",
+    "dt",
+    "dd",
+    "figure",
+    "figcaption",
+}
 
 
 class _Fragment(HTMLParser):

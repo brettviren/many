@@ -229,7 +229,13 @@ def view_files(cfg, paths, opts):
         for problem in cfg.problems + viewer.keymap.problems:
             viewer.say(problem, True)
         viewer.show(0)
-        if cfg["quit_if_one_screen"] and len(states) == 1 and not viewer.watch and not states[0].busy and fits_screen(viewer):
+        if (
+            cfg["quit_if_one_screen"]
+            and len(states) == 1
+            and not viewer.watch
+            and not states[0].busy
+            and fits_screen(viewer)
+        ):
             terminal.cooked()
             while viewer.pool and any(j.started and not j.path and not j.error for j in ctx._diagrams.values()):
                 import time

@@ -20,9 +20,7 @@ Scale = namedtuple("Scale", "s n d")
 class Line:
     __slots__ = ("spans", "prefix", "cont", "scale", "image", "block", "fill", "width", "wrap", "_text")
 
-    def __init__(
-        self, spans=(), prefix=(), cont=None, scale=None, image=None, block=0, fill=None, width=0, wrap=False
-    ):
+    def __init__(self, spans=(), prefix=(), cont=None, scale=None, image=None, block=0, fill=None, width=0, wrap=False):
         self.spans = spans
         self.prefix = prefix
         # How this line continues the one before it: None when it does not,
