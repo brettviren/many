@@ -1,5 +1,8 @@
 ;;; pager-init.el --- private Emacs for the pager program  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Brett Viren
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;; Loaded by the daemon that `pager' starts with "emacs -Q".  It does not read
 ;; the user's Emacs configuration.  Input may come from anywhere, so nothing
 ;; here evaluates code found in the files being viewed.

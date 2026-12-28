@@ -3,6 +3,8 @@ name = "pager"
 version = "0.1.0"
 description = "A less-like terminal pager that renders documents, code, images and diagrams beautifully in kitty"
 readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Brett Viren" }]
 dependencies = [
