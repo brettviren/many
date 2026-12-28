@@ -1,0 +1,24 @@
+# Uses only the terminal's own 16 colours, so it follows the terminal theme.
+inherit = "default"
+
+[dark.palette]
+strong = "bright-white"
+gray = "bright-black"
+red = "red"
+orange = "bright-red"
+yellow = "yellow"
+green = "green"
+teal = "cyan"
+blue = "blue"
+purple = "magenta"
+
+[light.palette]
+strong = "black"
+gray = "bright-black"
+red = "red"
+orange = "bright-red"
+yellow = "yellow"
+green = "green"
+teal = "cyan"
+blue = "blue"
+purple = "magenta"

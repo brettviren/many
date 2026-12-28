@@ -1,0 +1,58 @@
+#+title: A tour of org in pager
+#+author: Example
+#+date: 2026-12-28
+#+macro: danger (eval (shell-command-to-string "id"))
+
+* Markup :demo:text:
+This is *bold*, /italic/, _underlined_, +struck+, =verbatim= and ~code~. A
+[[https://orgmode.org][link to Org]] and a footnote[fn:1]. Water is H_{2}O and \alpha \rightarrow \beta.
+** TODO [#A] Write more tests
+DEADLINE: <2026-12-31 Thu>
+:PROPERTIES:
+:CUSTOM_ID: tests
+:END:
+Body of the task.
+** DONE Write a parser [2/2]
+CLOSED: [2026-12-28 Mon]
+- [X] headings
+- [X] lists
+  1. nested
+  2. again
+- [ ] everything else
+- term :: a definition
+
+* Blocks
+#+caption: Sum the numbers.
+#+begin_src python :results output
+def total(values):
+    return sum(v for v in values if v)
+print(total([1, 2, 3]))
+#+end_src
+
+#+RESULTS:
+: 6
+
+#+begin_quote
+A quotation, with /emphasis/.
+#+end_quote
+
+#+begin_note
+Special blocks become admonitions.
+#+end_note
+
+| Name  | Value |
+|-------+-------|
+| one   |     1 |
+| two   |  22.5 |
+#+TBLFM: $2=1
+
+#+begin_src dot
+graph { a -- b -- c -- a }
+#+end_src
+
+[fn:1] The footnote.
+
+\begin{align}
+\nabla \cdot \mathbf{E} &= \frac{\rho}{\varepsilon_0} \label{a} \\
+\nabla \times \mathbf{B} &= \mu_0 \mathbf{J} + \mu_0 \varepsilon_0 \frac{\partial \mathbf{E}}{\partial t}
+\end{align}
