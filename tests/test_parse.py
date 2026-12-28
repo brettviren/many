@@ -176,3 +176,14 @@ def test_pandoc():
     assert kinds(d) == ["Heading", "Para", "List", "Table", "Code"]
     table = next(b for b in d.blocks if isinstance(b, Table))
     assert table.aligns == [None, "right"] and plain(table.rows[0][1]) == "2"
+
+
+def test_remote_image_urls():
+    from pager.remote import document_urls, suffix_of
+
+    assert suffix_of("https://a.b/c.PNG?x=1#y") == ".png"
+    assert suffix_of("https://a.b/c.png/view") is None and suffix_of("https://img.png") is None
+    text = "# ![h](http://a/h.svg)\n\n[![x](http://a/x.png)](http://a/)\n\n- [l](http://a/l.gif)\n\n| t |\n|---|\n| ![t](http://a/t.jpg) |\n\n![n](http://a/none) ![local](l.png)\n"
+    want = [f"http://a/{n}" for n in ("h.svg", "x.png", "l.gif", "t.jpg")]
+    assert document_urls(markdown.parse(text).blocks) == want
+    assert document_urls(org.parse("- [[http://a/o.png]]\n").blocks) == ["http://a/o.png"]

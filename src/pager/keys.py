@@ -35,6 +35,7 @@ COMMANDS = {
     "zoom-in": ("Enlarge pages and images", "+"),
     "zoom-out": ("Shrink pages and images", "_"),
     "zoom-reset": ("Reset the size of pages and images", "M-0"),
+    "download-images": ("Download and show remote images", "D"),
     "toggle-watch": ("Follow changes to the file, on or off", "W"),
     "follow-end": ("Go to the end and follow the file as it grows", "F"),
     "reload": ("Read and render the file again", "R"),

@@ -6,7 +6,7 @@ Whole HTML documents go through pandoc instead.
 import re
 from html.parser import HTMLParser
 
-from ..doc import Code, Heading, Image, Item, List, Para, Rule, Run
+from ..doc import Code, Heading, Item, List, Para, Rule, Run, image_blocks
 
 _MARKS = {
     "b": "bold", "strong": "bold", "summary": "bold", "i": "italic", "em": "italic", "u": "underline",
@@ -51,10 +51,8 @@ class _Fragment(HTMLParser):
             runs = runs[1:]
         if self.level:
             made = [Heading(self.level, runs)]
-        elif images and not any(r.text.strip() for r in runs if not r.image):
-            made = [Image(r.image, alt=r.text) for r in images]
         else:
-            made = [Para(runs)]
+            made = image_blocks(runs) or [Para(runs)]
         if self.lists and self.lists[-1].items:
             self.lists[-1].items[-1].blocks += made
         else:

@@ -37,6 +37,7 @@ class FileState:
         self.marks = {}
         self.error = None
         self.busy = None
+        self.laid = 0  # Viewer.settings when the view was laid out
 
 
 class Frame:
@@ -54,6 +55,7 @@ class Viewer:
         self.cfg = ctx.cfg
         self.files = files
         self.at = 0
+        self.settings = 0  # counts changes that call for a new layout
         self.make_content = make_content
         self.mode = "none"
         self.keymap = Keymap(self.cfg.table("keys"))
@@ -76,8 +78,11 @@ class Viewer:
         self.history = None
         self.help_from = None
         self.shown = None
+        self.placed = {}  # images that the terminal shows, as in Frame.images
         self.sent = {}  # image key to (id, height) or None while loading
         self.failed = {}
+        self.downloads = set()  # URLs of images on their way
+        self.download_errors = []
         self.next_id = (os.getpid() % 30000) * 1000 + 1
         self.row_cache = {}
         self.done = deque()
@@ -166,12 +171,18 @@ class Viewer:
         self.active = False
         out = "\x1b[<u\x1b[?7h\x1b[?25h"
         if self.alternate:
-            out = "".join(T.remove_image(s[0]) for s in self.sent.values() if s) + out + "\x1b[?1049l"
-            self.sent.clear()
+            out = self.forget_images() + out + "\x1b[?1049l"
         else:
             out += f"\x1b[{self.ctx.rows};1H\x1b[K"
         self.term.write(out)
         self.term.cooked()
+
+    def forget_images(self):
+        """Codes that remove all images, which are then sent again when needed."""
+        out = "".join(T.remove_image(s[0]) for s in self.sent.values() if s)
+        self.sent = {key: None for key, s in self.sent.items() if s is None}
+        self.placed = {}
+        return out
 
     @property
     def file(self):
@@ -218,8 +229,9 @@ class Viewer:
         size = len(frame.rows)
         if old is None:
             changed = [True] * size
-            # Clearing by line leaves images alone.
-            old_images = {}
+            # Clearing by line leaves images alone, so place them all again.
+            out += [T.remove_place(*key) for key in self.placed]
+            self.placed = {}
         else:
             changed = [a != b for a, b in zip(frame.rows, old.rows, strict=True)]
             for order in (range(1, size), range(size - 1, 0, -1), range(1, size)):
@@ -227,20 +239,19 @@ class Viewer:
                     # Tall items are redrawn as a whole.
                     if (frame.rows[r] is COVERED or old.rows[r] is COVERED) and (changed[r] or changed[r - 1]):
                         changed[r] = changed[r - 1] = True
-            old_images = old.images
         for r in range(size):
             if changed[r]:
                 out.append(f"\x1b[{r + 1};1H\x1b[K")
         for r in range(size):
             if changed[r] and frame.rows[r]:
                 out.append(f"\x1b[{r + 1};1H{frame.rows[r]}")
-        for key in old_images.keys() - frame.images.keys():
+        for key in self.placed.keys() - frame.images.keys():
             out.append(T.remove_place(*key))
         for key, place in frame.images.items():
-            if old_images.get(key) != place:
+            if self.placed.get(key) != place:
                 row, col, cols, crop = place
                 out.append(f"\x1b[{row + 1};{col + 1}H" + T.place_image(*key, cols, crop))
-        self.shown = frame
+        self.shown, self.placed = frame, frame.images
         cursor = "\x1b[?25l"
         if self.prompt:
             cursor = f"\x1b[{size};{self.prompt.column() + 1}H\x1b[?25h"
@@ -454,6 +465,8 @@ class Viewer:
         right = []
         if self.file.busy:
             right.append(self.file.busy)
+        if self.downloads:
+            right.append(f"downloading {len(self.downloads)}…")
         if self.watch or self.follow:
             right.append("follow" if self.follow else "watch")
         if self.cfg["status"] == "full" and self.help_from is None and self.file.pipeline:
@@ -617,6 +630,9 @@ class Viewer:
         self.row_cache.clear()
         if self.file.view is None or wanted:
             self.render(wanted=wanted)
+        elif self.file.laid != self.settings:
+            self.settings -= 1  # it changed while another file was shown
+            self.relayout()
 
     def render(self, wanted=None, keep=False):
         """Run the pipeline of the current file, in the background if slow."""
@@ -678,6 +694,7 @@ class Viewer:
     def lay(self, content, state):
         from .doc import Document
 
+        state.laid = self.settings
         if isinstance(content, Document):
             from .layout import layout
 
@@ -686,9 +703,11 @@ class Viewer:
 
     def relayout(self):
         """Lay out the current document again after a change of settings."""
+        self.settings += 1
         self.row_cache.clear()
         state = self.file
         if state.content is None or not state.view.is_document:
+            state.laid = self.settings
             if hasattr(state.view, "_made"):
                 state.view._made.clear()
             self.goto(state.top, state.sub)
@@ -1167,6 +1186,42 @@ class Viewer:
     def do_zoom_reset(self, _):
         self.zoom(0)
 
+    def do_download_images(self, _):
+        from .doc import Document
+        from .remote import document_urls, fetch
+
+        state, ctx = self.file, self.ctx
+        if not isinstance(state.content, Document):
+            return self.say("Only rendered documents have images to download", True)
+        if not ctx.caps.graphics:
+            return self.say("This terminal can not show images", True)
+        found = document_urls(state.content.blocks)
+        urls = [u for u in found if u not in ctx.remote and u not in self.downloads]
+        if not urls:
+            waiting = self.downloads.intersection(found)
+            return self.say("Still downloading" if waiting else "No remote images left to download")
+        self.downloads.update(urls)
+        self.download_errors = []
+
+        def start(url):
+            def then(path, error):
+                self.downloads.discard(url)
+                if error:
+                    self.download_errors.append(error)
+                else:
+                    ctx.remote[url] = path
+                    self.relayout()
+                if self.download_errors and not self.downloads:
+                    count = len(self.download_errors)
+                    more = f" (and {count - 1} more failed)" if count > 1 else ""
+                    self.say(self.download_errors[0] + more, True)
+
+            self.submit(lambda: fetch(ctx.cache, url, self.cfg["image.download_timeout"]), "download", then)
+
+        for url in urls:
+            start(url)
+        return self.say(f"Downloading {len(urls)} image{'s' if len(urls) > 1 else ''}")
+
     def do_toggle_watch(self, _):
         if self.file.source.path is None:
             return self.say("Can not watch standard input", True)
@@ -1186,8 +1241,10 @@ class Viewer:
         return self.reload(fresh=True)
 
     def do_repaint(self, _):
-        self.term.write("\x1b[2J")
+        # Clearing the whole screen at once would make kitty drop the images.
+        self.term.write(self.forget_images())
         self.shown = None
+        self.row_cache.clear()
 
     def do_edit(self, _):
         import shlex

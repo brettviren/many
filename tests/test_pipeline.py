@@ -73,3 +73,24 @@ def test_diagram(ctx):
     job = ctx.diagram("graph { a -- b }", "dot")
     assert job.error is None and open(job.path).read().count("<svg") == 1
     assert "syntax error" in ctx.diagram("graph {", "dot").error
+
+
+@pytest.mark.skipif(not shutil.which("mmdr"), reason="needs mmdr")
+@pytest.mark.parametrize("theme", ["default", "ansi"])
+def test_mermaid(ctx, theme):
+    ctx.set_theme(theme)
+    job = ctx.diagram("flowchart LR\n A[One] --> B[Two]\n", "mermaid")
+    assert job.error is None
+    svg = open(job.path).read()
+    assert "One" in svg and ctx.foreground in svg
+    assert "Mermaid" in ctx.diagram("nonsense", "mermaid").error
+
+
+def test_mermaid_with_the_options_of_mmdc(ctx, monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        "pager.tools.run", lambda command, *a, **kw: seen.extend(command) or open(seen[seen.index("-o") + 1], "w")
+    )
+    ctx.cfg.set("diagram.mermaid", ["npx", "mmdc"])
+    ctx.diagram("graph LR\n A --> B", "mermaid")
+    assert seen[:3] == ["npx", "mmdc", "-q"] and "-c" not in seen

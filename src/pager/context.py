@@ -29,6 +29,7 @@ class Context:
         self.filetype = None
         self.fresh = False  # do not reuse typeset results
         self.warnings = []
+        self.remote = {}  # URL to file of the images downloaded so far
         # Called as submit(function, on_done) to work in the background.
         # Without it, work is done at once.
         self.submit = None
@@ -66,7 +67,7 @@ class Context:
         """The job drawing a diagram, started on first use."""
         from . import diagrams
 
-        key = (engine, text, self.theme.variant)
+        key = (engine, text, self.theme.name, self.theme.variant)
         job = self._diagrams.get(key)
         if job is None:
             job = self._diagrams[key] = DiagramJob()

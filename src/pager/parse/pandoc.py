@@ -17,6 +17,7 @@ from ..doc import (
     Rule,
     Run,
     Table,
+    image_blocks,
     plain,
 )
 
@@ -97,9 +98,7 @@ class _Reader:
     def block(self, kind, c):
         if kind in ("Para", "Plain"):
             runs = self.inlines(c)
-            if any(r.image for r in runs) and not any(r.text.strip() for r in runs if not r.image):
-                return [Image(r.image, alt=r.text) for r in runs if r.image]
-            return [Para(runs)] if runs else []
+            return image_blocks(runs) or ([Para(runs)] if runs else [])
         if kind == "Header":
             return [Heading(c[0], self.inlines(c[2]))]
         if kind == "CodeBlock":
@@ -234,6 +233,6 @@ class _Reader:
         if src.startswith("file://"):
             src = src[7:]
         if re.match(r"[a-zA-Z][\w+.-]*:", src):
-            return Run(f"[{alt or 'image'}]", (*roles, "image"), href or src)
+            return Run(alt, (*roles, "image"), href or src, src)
         path = os.path.normpath(os.path.join(self.folder, unquote(src)))
         return Run(alt, (*roles, "image"), href or src, path)

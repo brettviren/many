@@ -73,8 +73,8 @@ version gets a new daemon. It reads none of the user's Emacs files.
 
 ## Untrusted content
 
-Files are only data. Control characters are shown, not sent. Remote images are not
-fetched. Org source blocks and evaluating macros are not run. LaTeX runs without shell
+Files are only data. Control characters are shown, not sent. Remote images are
+fetched only when the user presses `D`. Org source blocks and evaluating macros are not run. LaTeX runs without shell
 escape and without a project's `latexmkrc`. PlantUML runs in its sandbox profile.
 
 ## Startup time

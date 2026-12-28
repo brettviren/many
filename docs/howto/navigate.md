@@ -10,6 +10,11 @@ Keys are those of `less`, plus Emacs equivalents. Press `h` for all of them.
 | `m` *x*, `'` *x* | set a mark, go to it |
 | `:n` `:p` | next and previous file |
 
+## Remote images
+
+Images on the web show as links until you press `D`, which downloads them. Links to
+images count too. An image is known by the extension of its URL, such as `.png`.
+
 ## Search
 
 - `/` or `?` then a regular expression and `RET`, as in `less`.

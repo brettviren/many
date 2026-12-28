@@ -7,7 +7,6 @@ from ..doc import (
     Code,
     Document,
     Heading,
-    Image,
     Item,
     List,
     Para,
@@ -15,6 +14,7 @@ from ..doc import (
     Rule,
     Run,
     Table,
+    image_blocks,
     link_urls,
     plain,
 )
@@ -122,9 +122,7 @@ class _Reader:
 
     def paragraph(self, runs):
         """A paragraph holding only images becomes image blocks."""
-        if any(r.image for r in runs) and not any(r.text.strip() for r in runs if not r.image):
-            return [Image(r.image, alt=r.text) for r in runs if r.image]
-        return [Para(runs)]
+        return image_blocks(runs) or [Para(runs)]
 
     def quote(self, blocks):
         first = blocks[0] if blocks else None
@@ -209,7 +207,7 @@ class _Reader:
     def image(self, src, alt, roles, href):
         path = self.image_path(src)
         if path is None:
-            return Run(f"[{alt or 'image'}]", (*roles, "image"), href or src)
+            return Run(alt, (*roles, "image"), href or src, src)
         return Run(alt, (*roles, "image"), href or src, path)
 
     def inline(self, tok):

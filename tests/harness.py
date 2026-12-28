@@ -16,7 +16,7 @@ import pyte
 
 REPLY = b"\x1b[6;20;10t\x1b]10;rgb:dddd/dddd/dddd\x1b\\\x1b]11;rgb:1111/1111/1111\x1b\\"
 _STRIP = re.compile(
-    rb"\x1b_G([^\x1b]*)\x1b\\|\x1b\]66;([^;]*);([^\x07]*)\x07|\x1b\]8;[^\x1b]*\x1b\\|\x1b\[[<>=][\d;]*u|\x1b\[\?2026[hl]"
+    rb"\x1b_G([^\x1b]*)\x1b\\|\x1b\]66;([^;]*);([^\x07]*)\x07|\x1b\]8;[^\x1b]*\x1b\\|\x1b\[[<>=][\d;]*u|\x1b\[\?2026[hl]|\x1b\[2J"
 )
 
 
@@ -24,6 +24,8 @@ class Pager:
     def __init__(self, *args, stdin=None, cols=60, rows=12, graphics=False, text_size=False, cwd=None, env=None):
         self.cols, self.rows = cols, rows
         self.graphics = []  # graphics commands received
+        self.images = {}  # image number to the places where it shows
+        self.errors = []  # uses of images that the terminal does not have
         self.sized = []  # (metadata, text) received by the text sizing protocol
         self.raw = b""
         self.screen = pyte.Screen(cols, rows)
@@ -72,9 +74,33 @@ class Pager:
     def take(self, m):
         if m[1] is not None:
             self.graphics.append(m[1].partition(b";")[0].decode())
+            self.image_command(dict(x.split("=") for x in self.graphics[-1].split(",")))
         elif m[2] is not None:
             self.sized.append((m[2].decode(), m[3].decode()))
+        elif m[0] == b"\x1b[2J":
+            self.images.clear()  # as kitty does
+            return m[0]
         return b""
+
+    def image_command(self, args):
+        """Keep the images that kitty would."""
+        action, ident = args.get("a"), args.get("i")
+        if action == "t":
+            self.images[ident] = set()
+        elif action == "p":
+            if ident in self.images:
+                self.images[ident].add(args["p"])
+            else:
+                self.errors.append(f"no image {ident}")
+        elif action == "d" and args["d"] == "I":
+            self.images.pop(ident, None)
+        elif action == "d":
+            self.images.get(ident, set()).discard(args["p"])
+
+    @property
+    def visible(self):
+        """Number of images on the screen."""
+        return sum(len(places) for places in self.images.values())
 
     def wait(self, test, timeout=10):
         """Wait until text or a predicate holds on the screen."""

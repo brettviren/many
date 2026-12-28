@@ -111,5 +111,18 @@ def link_urls(text, roles=()):
     return out
 
 
+def image_blocks(runs):
+    """Blocks for a paragraph of nothing but local images, else None.
+
+    Remote images stay in their paragraph, as links until downloaded.
+    """
+    from .remote import is_remote
+
+    shown = [r for r in runs if r.image or r.text.strip()]
+    if not shown or any(not r.image or is_remote(r.image) for r in shown):
+        return None
+    return [Image(r.image, alt=r.text) for r in shown]
+
+
 def plain(runs):
     return "".join(r.text for r in runs)

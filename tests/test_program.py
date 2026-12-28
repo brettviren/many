@@ -219,3 +219,75 @@ def test_typeset(pager, tmp_path):
     p = pager("-T", "a.md", graphics=True).wait("Making the pdf view")
     p.wait(lambda p: any(g.startswith("a=p") for g in p.graphics), 60)
     p.press("V").wait("World.")
+
+
+def picture(path, color="red"):
+    from PIL import Image
+
+    Image.new("RGB", (64, 64), color).save(path)
+
+
+@pytest.mark.parametrize("name", ["a.md", "a.pdf"])
+def test_images_survive_repaint_and_resize(pager, tmp_path, name):
+    from PIL import Image
+
+    picture(tmp_path / "i.png")
+    (tmp_path / "a.md").write_text("![i](i.png)\n\nend\n")
+    Image.new("RGB", (200, 100), "blue").save(tmp_path / "a.pdf")
+    p = pager(name, graphics=True, rows=30).wait(lambda p: p.visible == 1)
+    for action in (lambda: p.press("\x0c"), lambda: p.press("r"), lambda: p.press("R"), lambda: p.resize(50, 24)):
+        action()
+        p.pump(0.4)
+        p.wait(lambda p: p.visible == 1)
+        assert not p.errors
+    p.press("h").wait("Key bindings").wait(lambda p: p.visible == 0)
+    p.press("q").wait(lambda p: p.visible == 1)
+
+
+@pytest.fixture
+def web(tmp_path):
+    """A web server for a folder, with the list of paths asked for."""
+    import threading
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    asked = []
+
+    class Handler(SimpleHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            super().do_GET()
+
+        def log_message(self, *args):
+            pass
+
+    folder = tmp_path / "web"
+    folder.mkdir()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=folder))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield folder, f"http://127.0.0.1:{server.server_port}", asked
+    server.shutdown()
+    server.server_close()
+
+
+def test_download_images(pager, tmp_path, web):
+    folder, url, asked = web
+    for name, color in (("a.png", "red"), ("b c.JPG", "blue"), ("page", "green")):
+        picture(folder / "x.png", color)
+        (folder / name).write_bytes((folder / "x.png").read_bytes())
+    (folder / "bad.png").write_text("not an image")
+    text = f"![shown]({url}/a.png?v=1)\n\nsee [link](<{url}/b c.JPG>) here\n\n[page]({url}/page)\n\n![broken]({url}/bad.png)\n"
+    (tmp_path / "a.md").write_text(text)
+    p = pager("a.md", graphics=True, rows=40).wait("[shown]")
+    assert asked == [] and p.visible == 0
+    p.press("D").wait(lambda p: p.visible == 2)
+    p.wait("not an image")
+    assert "see link here" in p.text and "[shown]" not in p.text and "[broken]" in p.text
+    assert sorted(asked) == ["/a.png?v=1", "/b%20c.JPG", "/bad.png"]
+    # The failed one is tried again, those shown are not.
+    p.press("D").wait(lambda p: asked.count("/bad.png") == 2)
+    assert len(asked) == 4
+    # Another run finds them in the cache.
+    q = pager("a.md", graphics=True, rows=40).wait("[shown]")
+    q.press("D").wait(lambda p: p.visible == 2)
+    assert asked.count("/a.png?v=1") == 1

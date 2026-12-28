@@ -30,7 +30,8 @@ def render(ctx, text, engine):
     ink = ctx.foreground
     fmt = cfg["diagram.format"]
     command = [] if engine == "math" else cfg[f"diagram.{engine}"]
-    key = digest("diagram", engine, command, fmt, dark, ink, cfg["typeset.pdf_engine"], text)
+    colors = mermaid_colors(ctx.theme, ink) if engine == "mermaid" else ""
+    key = digest("diagram", engine, command, fmt, dark, ink, colors, cfg["typeset.pdf_engine"], text)
     make = globals()["_" + engine]
     suffix = ".svg" if fmt == "svg" or engine == "math" else ".png"
     timeout = cfg["diagram.timeout"]
@@ -47,12 +48,57 @@ def _dot(ctx, text, command, out, fmt, dark, ink, timeout):
     run([*command, f"-T{fmt}", *style, "-o", out], text.encode(), timeout, cwd=ctx.folder)
 
 
+def mermaid_colors(theme, ink):
+    """Mermaid theme variables that follow our color theme."""
+
+    def named(name, dark, light):
+        color = theme.palette.get(name, "")
+        # The theme may name one of the terminal's colors, unknown to us.
+        return color if color.startswith("#") else dark if theme.variant == "dark" else light
+
+    blue = named("blue", "#7fb0f5", "#1f5fc4")
+    accents = [
+        blue,
+        named("green", "#9ccc7c", "#3a7418"),
+        named("orange", "#eda268", "#a8500a"),
+        named("purple", "#c39af0", "#7d3cc0"),
+        named("teal", "#6cc7c1", "#0d7377"),
+        named("red", "#f07a86", "#c0283c"),
+        named("yellow", "#e6c27a", "#856000"),
+    ]
+    ground, fill, deep = (theme.palette[k] for k in ("ground", "shade2", "shade3"))
+    colors = dict.fromkeys(
+        ("textColor", "lineColor", "primaryTextColor", "titleColor", "actorTextColor", "noteTextColor"), ink
+    )
+    colors.update(dict.fromkeys(("pieTitleTextColor", "pieLegendTextColor"), ink), pieSectionTextColor=ground)
+    colors.update(dict.fromkeys(("primaryColor", "actorBkg", "mainBkg"), fill), noteBkgColor=deep, secondaryColor=deep)
+    colors.update(dict.fromkeys(("primaryBorderColor", "actorBorder", "noteBorderColor"), blue))
+    colors.update({f"pie{n}": accents[(n - 1) % len(accents)] for n in range(1, 13)}, pieOpacity="1")
+    colors.update(background="transparent", tertiaryColor=named("shade1", ground, ground), edgeLabelBackground=ground)
+    # Fonts listed by default include some whose digits come out badly spaced.
+    colors["fontFamily"] = "sans-serif"
+    return colors
+
+
 def _mermaid(ctx, text, command, out, fmt, dark, ink, timeout):
+    import json
+
     from .tools import run
 
     theme = "dark" if dark else "default"
-    scale = ["-s", "2"] if fmt == "png" else []
-    run([*command, "-q", "-i", "-", "-o", out, "-t", theme, "-b", "transparent", *scale], text.encode(), timeout)
+    if os.path.basename(command[-1]) != "mmdr":
+        # The JavaScript program, or one that takes the same options.
+        scale = ["-s", "2"] if fmt == "png" else []
+        run([*command, "-q", "-i", "-", "-o", out, "-t", theme, "-b", "transparent", *scale], text.encode(), timeout)
+        return
+    config = out + ".json"
+    try:
+        with open(config, "w", encoding="utf-8") as fp:
+            json.dump({"themeVariables": mermaid_colors(ctx.theme, ink)}, fp)
+        run([*command, "-i", "-", "-o", out, "-e", fmt, "-t", theme, "-c", config], text.encode(), timeout)
+    finally:
+        if os.path.exists(config):
+            os.unlink(config)
 
 
 def _plantuml(ctx, text, command, out, fmt, dark, ink, timeout):

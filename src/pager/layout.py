@@ -7,6 +7,7 @@ from .doc import Heading, Para, Run, plain
 from .errors import PagerError
 from .images import ImageRef, probe, smart_size, to_png
 from .lines import Line, Span, blank, parse_scale, scaled_width, spans_width
+from .remote import image_urls
 from .style import PLAIN
 from .view import DocView
 from .width import clean, clusters, cut, text_width
@@ -180,7 +181,25 @@ class _Layout:
 
     def _para(self, block, width, depth):
         base = self.style(block.role) if block.role else PLAIN
-        return self.wrap(self.spans(block.runs, base), width)
+        pictures = self.remote(block.runs, width)
+        if pictures and all(r.image in self.ctx.remote or not r.text.strip() and not r.image for r in block.runs):
+            return pictures  # they stand in for the whole text
+        return self.wrap(self.spans(block.runs, base), width) + pictures
+
+    def remote(self, runs, width):
+        """Downloaded images among those that runs show or link to."""
+        if not self.ctx.remote or not self.ctx.caps.graphics:
+            return []
+        lines = []
+        for url in image_urls(runs):
+            path = self.ctx.remote.get(url)
+            if path is None:
+                continue
+            try:
+                lines += self.picture(path, width, url.rpartition("/")[2])
+            except (PagerError, OSError) as err:
+                lines += self.wrap([Span(clean(f"⚠ {err}"), self.style("error"))], width)
+        return lines
 
     def _lines(self, block, width, depth):
         base = self.style(block.role) if block.role else PLAIN
@@ -210,6 +229,7 @@ class _Layout:
                 last.spans = [*last.spans, Span("  ", PLAIN), *tags]
             else:
                 lines.append(Line(tags))
+        lines += self.remote(block.runs, width)
         if level == 0 or (level == 1 and not scale):
             lines.append(Line([], [Span(("━" if level == 0 else "─") * width, self.style("rule"))]))
         return lines
@@ -327,7 +347,7 @@ class _Layout:
         out.append(rule("└", "┴", "┘"))
         if block.caption:
             out += self.wrap(self.spans(block.caption, self.style("caption")), width)
-        return out
+        return out + self.remote([run for row in rows for cell in row for run in cell], width)
 
     def measure(self, spans):
         return sum(self.cells(t, s) for t, s in spans)
