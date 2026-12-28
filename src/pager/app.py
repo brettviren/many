@@ -36,7 +36,7 @@ class Job:
         kind = state.filetype
         ctx.filetype = kind
         ctx.folder = state.source.folder
-        self.name, self.stages = pipeline.choose(ctx, kind.name, state.wanted)
+        self.name, self.stages = pipeline.choose(ctx, kind.key, state.wanted)
         self.slow = any(s.slow for s in self.stages)
 
     def run(self):
@@ -220,7 +220,7 @@ def view_files(cfg, paths, opts):
         ctx.squeeze = opts.squeeze
         ctx.cols, ctx.rows, _ = T.window_size(terminal.fd_out)
         for state in states:
-            state.wanted = opts.pipeline or (typeset_name(cfg, state.filetype.name) if opts.typeset else None)
+            state.wanted = opts.pipeline or (typeset_name(cfg, state.filetype.key) if opts.typeset else None)
         if opts.print:
             terminal.cooked()
             return print_only(cfg, cache, sources, opts, mode, caps, status, ctx, states)
@@ -264,7 +264,7 @@ def print_only(cfg, cache, sources, opts, mode, caps, status, ctx=None, states=N
         ctx.cols = int(os.environ.get("COLUMNS") or 80)
         states = [FileState(s, detect(s, opts.type, cfg.table("types"))) for s in sources]
         for state in states:
-            state.wanted = opts.pipeline or (typeset_name(cfg, state.filetype.name) if opts.typeset else None)
+            state.wanted = opts.pipeline or (typeset_name(cfg, state.filetype.key) if opts.typeset else None)
     if opts.width:
         ctx.cols = opts.width
     from .doc import Document

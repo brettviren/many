@@ -84,7 +84,9 @@ def scaled_chunks(text, scale):
             if cols > limit and start < end - 1:
                 break
             gap = -(-cols * n // d) * d / n - cols
-            options.append((best[start][0] + (4 * gap + 0.3 if inside else gap), start))
+            # Glyphs fall a little short of the exact width, in proportion to
+            # the chunk, so a long word looks best in several short chunks.
+            options.append((best[start][0] + (8 * gap + 0.1 * cols * cols if inside else gap), start))
         best.append(min(options))
     out, end = [], len(parts)
     while end:

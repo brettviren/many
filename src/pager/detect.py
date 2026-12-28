@@ -5,9 +5,17 @@ import re
 from collections import namedtuple
 from fnmatch import fnmatch
 
+
 # name: the type that selects a pipeline.  lang: language for highlighting.
 # why: explanation shown by `pager info`.
-FileType = namedtuple("FileType", "name lang why", defaults=(None, ""))
+class FileType(namedtuple("FileType", "name lang why", defaults=(None, ""))):
+    __slots__ = ()
+
+    @property
+    def key(self):
+        """What pipelines are chosen by: the type, or the language of code."""
+        return self.lang if self.name == "code" else self.name
+
 
 # Types with their own rendering, and the language of their source text.
 RICH = {

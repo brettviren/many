@@ -242,10 +242,10 @@ def info(files, config_file, no_config, overrides):
     for path in files:
         source = Source(path) if path != "-" else Source(fd=0)
         kind = detect(source, None, cfg.table("types"))
-        click.echo(f"{path}: {kind.lang if kind.name == 'code' else kind.name}")
+        click.echo(f"{path}: {kind.key}")
         click.echo(f"  because: {kind.why}")
-        chosen = cfg.table("pipelines").get(kind.name)
-        found = pipelines(cfg, kind.name)
+        chosen = cfg.table("pipelines").get(kind.key)
+        found = pipelines(cfg, kind.key)
         usable = [n for n, s in found.items() if not missing(cfg, s)]
         default = chosen if chosen in usable else next(iter(usable), None)
         for name, stages in found.items():

@@ -215,6 +215,22 @@
 (defvar org-html-with-latex)
 (defvar org-latex-src-block-backend)
 
+(defun pager--define-environments (text)
+  "Return the LaTeX TEXT with fallbacks for the environments of special blocks."
+  (let (names (start 0))
+    (while (string-match "^\\\\begin{\\([a-z]+\\)}" text start)
+      (cl-pushnew (match-string 1 text) names :test #'string=)
+      (setq start (match-end 0)))
+    (string-replace
+     "\\begin{document}\n"
+     (concat
+      (mapconcat (lambda (name)
+                   (format "\\ifcsname %s\\endcsname\\else\\newenvironment{%s}{\\begin{quote}\\textbf{%s.} }{\\end{quote}}\\fi\n"
+                           name name (capitalize name)))
+                 (delete "document" names) "")
+      "\\begin{document}\n")
+     text)))
+
 (defun pager-export (in out backend folder)
   "Export the org file IN to file OUT using BACKEND, \"html\" or \"latex\".
 Relative names in the file are relative to FOLDER."
@@ -241,6 +257,8 @@ Relative names in the file are relative to FOLDER."
       (setq default-directory (file-name-as-directory folder))
       (delay-mode-hooks (org-mode))
       (setq text (org-export-as (intern backend))))
+    (when (string= backend "latex")
+      (setq text (pager--define-environments text)))
     (with-temp-file out (insert text)))
   t)
 

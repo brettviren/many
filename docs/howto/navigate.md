@@ -1,0 +1,20 @@
+# Move and search
+
+Keys are those of `less`, plus Emacs equivalents. Press `h` for all of them.
+
+| Keys | Action |
+|---|---|
+| `SPC` `b`, `d` `u`, `j` `k` | window, half window, line |
+| `g` `G`, `50%`, `120g` | start, end, percent, line |
+| `]` `[` | next and previous heading |
+| `m` *x*, `'` *x* | set a mark, go to it |
+| `:n` `:p` | next and previous file |
+
+## Search
+
+- `/` or `?` then a regular expression and `RET`, as in `less`.
+- `C-s` or `C-r` searches as you type and is *fuzzy*: `cfgld` finds `config_load`.
+  Repeat the key for the next match. `ESC` ends the search, `C-g` returns to where it began.
+- After either kind, `n` and `N` step through the same matches.
+
+Lower case text ignores case. `-i` changes that, and `M-u` hides the highlighting.

@@ -152,7 +152,7 @@ def run(ctx, source, stages):
 
         made = Source(data)
         ctx.filetype = detect(made)
-        _, rest = choose(ctx, ctx.filetype.name)
+        _, rest = choose(ctx, ctx.filetype.key)
         for step in rest:
             made = step.run(ctx, made)
         data = made

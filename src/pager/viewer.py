@@ -458,7 +458,7 @@ class Viewer:
             right.append("follow" if self.follow else "watch")
         if self.cfg["status"] == "full" and self.help_from is None and self.file.pipeline:
             kind = self.file.filetype
-            what = kind.lang if kind.name == "code" else kind.name
+            what = kind.key
             right.append(f"{what}:{self.file.pipeline}" if self.file.pipeline != what else what)
         right.append(self.position())
         tail = "  ".join(right) + " "
@@ -1109,7 +1109,7 @@ class Viewer:
 
         if self.help_from is not None or self.file.busy:
             return None
-        found = pipelines(self.cfg, self.file.filetype.name)
+        found = pipelines(self.cfg, self.file.filetype.key)
         usable = [n for n, stages in found.items() if not missing(self.cfg, stages)]
         name = choose(usable)
         if name is None or name == self.file.pipeline:
@@ -1131,7 +1131,7 @@ class Viewer:
     def do_toggle_typeset(self, _):
         from .pipeline import pipelines
 
-        found = pipelines(self.cfg, self.file.filetype.name)
+        found = pipelines(self.cfg, self.file.filetype.key)
         typeset = [n for n, stages in found.items() if stages[-1] == "pdf-pages"]
 
         def choose(names):
@@ -1247,7 +1247,7 @@ class Viewer:
 
     def do_suspend(self, _):
         self.leave()
-        os.kill(os.getpid(), signal.SIGSTOP)
+        os.kill(0, signal.SIGTSTP)  # the whole pipeline, as the shell expects
         self.enter()
         if self.size_changed():
             self.relayout()
