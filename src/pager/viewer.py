@@ -4,6 +4,7 @@ import os
 import select
 import signal
 import time
+from bisect import bisect_right
 from collections import deque
 
 from . import term as T
@@ -474,6 +475,9 @@ class Viewer:
             what = kind.key
             right.append(f"{what}:{self.file.pipeline}" if self.file.pipeline != what else what)
         right.append(self.position())
+        # A message matters more than what is always there.
+        while self.message and right and spans_width(left) + text_width("  ".join(right)) + 2 > cols:
+            right.pop(0)
         tail = "  ".join(right) + " "
         room = cols - text_width(tail) - 1
         used = spans_width(left)
@@ -482,12 +486,39 @@ class Viewer:
             used = spans_width(left)
         return T.encode([*left, Span(" " * max(0, cols - used - text_width(tail)) + tail, base)], self.mode)
 
+    def place(self):
+        """Current line, or page of paged content, and how many there are."""
+        size = len(self.view)
+        if self.view.is_document and self.view.pages:
+            return self.page_shown() + 1, len(self.view.pages)
+        return min(self.file.top + 1, size), size
+
+    def page_shown(self):
+        """Index of the page of paged content that fills most of the screen."""
+        view = self.view
+        top = view.rows_before(self.file.top) + self.file.sub
+        starts = [view.rows_before(i) for i in view.pages] + [view.rows_before(len(view))]
+        best = most = 0
+        for n in range(max(0, bisect_right(starts, top) - 1), len(view.pages)):
+            if starts[n] >= top + self.page:
+                break
+            shown = min(starts[n + 1], top + self.page) - max(starts[n], top)
+            if shown > most:
+                best, most = n, shown
+        return best
+
     def position(self):
+        """Place and percentage for the status line."""
+        number, total = self.place()
+        share = self.share()
+        return f"{number}/{total}{'' if self.view.complete else '+'}{'  ' if share else ''}{share}"
+
+    def share(self):
         size = len(self.view)
         if self.at_end():
             return "END" if self.file.top or self.file.sub else "ALL"
         if not self.view.complete:
-            return f"line {self.file.top + 1}"
+            return ""
         if self.view.is_document:
             done = self.view.rows_before(self.file.top) + self.file.sub
             return f"{100 * done // max(1, self.view.rows_before(size))}%"
@@ -598,6 +629,8 @@ class Viewer:
             if not select.select([store.fd], [], [], 0)[0]:
                 break
             store.read()
+        if store.eager and store.size >= store.file_size:
+            store.read()  # this only notices the end
 
     def read_all(self):
         """Read to the end of the input.  A key press stops waiting for it."""
@@ -909,7 +942,11 @@ class Viewer:
         store = getattr(self.view, "store", None)
         fds = [self.term.fd_in, self.wake_r]
         # Read ahead of the screen, but let a fast writer wait.
-        if store is not None and store.fd is not None and len(store.lines) < self.file.top + self.page * 4:
+        if (
+            store is not None
+            and store.fd is not None
+            and (store.eager or len(store.lines) < self.file.top + self.page * 4)
+        ):
             fds.append(store.fd)
         timeout = self.cfg["watch_interval"] if self.watch or self.follow else None
         try:
@@ -917,8 +954,11 @@ class Viewer:
         except InterruptedError:
             return None
         if store is not None and store.fd is not None and store.fd in ready:
-            store.read()
-            self.row_cache.clear()
+            if len(store.lines) <= self.file.top + self.page:
+                self.row_cache.clear()  # the last line may have been unfinished
+            until = time.monotonic() + 0.02
+            while store.read() and store.eager and time.monotonic() < until:
+                pass
             if self.follow:
                 self.goto(*self.last_position())
         if self.term.fd_in in ready or self.term.pending:
@@ -988,7 +1028,9 @@ class Viewer:
             self.jump(0)
 
     def goto_line(self, n):
-        """Go to a line of the source text, counting from 1."""
+        """Go to a line, or a page of paged content, counting from 1."""
+        if self.view.is_document and self.view.pages:
+            return self.jump(self.view.pages[min(n, len(self.view.pages)) - 1])
         store = getattr(self.view, "store", None)
         while store is not None and store.fd is not None and len(store.lines) < n + self.page:
             before = len(store.lines)
@@ -1280,11 +1322,12 @@ class Viewer:
 
     def do_file_info(self, _):
         state = self.file
-        size = len(self.view)
+        number, total = self.place()
+        unit = "page" if self.view.is_document and self.view.pages else "line"
         kind = state.filetype
         self.say(
-            f"{state.source.name}: {kind.lang or kind.name} ({kind.why}), pipeline {state.pipeline}, "
-            f"line {min(state.top + 1, size)} of {size}{'' if self.view.complete else '+'}"
+            f"{state.source.name}: {unit} {number} of {total}{'' if self.view.complete else '+'}, "
+            f"{kind.lang or kind.name} ({kind.why}), pipeline {state.pipeline}"
         )
 
     def do_help(self, _):

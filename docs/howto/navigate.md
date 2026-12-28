@@ -10,6 +10,11 @@ Keys are those of `less`, plus Emacs equivalents. Press `h` for all of them.
 | `m` *x*, `'` *x* | set a mark, go to it |
 | `:n` `:p` | next and previous file |
 
+The status bar shows the line and the number of lines, or pages for content such as PDF.
+A number before `g` counts the same way, so `5g` goes to page 5 of a PDF.
+A `+` after the total means that there is more to read: from a pipe, or in a file over 64 MB.
+`G` reads all of it.
+
 ## Remote images
 
 Images on the web show as links until you press `D`, which downloads them. Links to

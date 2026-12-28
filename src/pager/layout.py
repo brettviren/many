@@ -3,7 +3,7 @@
 import os
 import re
 
-from .doc import Heading, Para, Run, plain
+from .doc import Heading, Image, Para, Run, plain
 from .errors import PagerError
 from .images import ImageRef, probe, smart_size, to_png
 from .lines import Line, Span, blank, parse_scale, scaled_width, spans_width
@@ -56,7 +56,7 @@ class _Layout:
         self.wide = cols - 2 * margin  # images may use the whole terminal
         self.margin = margin
         width = max(width, 8)
-        lines, headings = [], []
+        lines, headings, pages = [], [], []
         for block in document.blocks:
             made = self.make(block, width)
             if not made:
@@ -68,6 +68,8 @@ class _Layout:
             self.block += 1
             if isinstance(block, Heading):
                 headings.append((len(lines), block.level, plain(block.runs)))
+            if isinstance(block, Image) and block.page:
+                pages.append(len(lines))
             for line in made:
                 line.block = self.block
             lines += made
@@ -75,7 +77,7 @@ class _Layout:
             pad = Span(" " * margin, PLAIN)
             for line in lines:
                 line.prefix = [pad, *line.prefix]
-        return DocView(lines, headings, document.title)
+        return DocView(lines, headings, document.title, pages)
 
     def make(self, block, width, depth=0):
         return getattr(self, "_" + type(block).__name__.lower())(block, width, depth)

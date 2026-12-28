@@ -291,3 +291,32 @@ def test_download_images(pager, tmp_path, web):
     q = pager("a.md", graphics=True, rows=40).wait("[shown]")
     q.press("D").wait(lambda p: p.visible == 2)
     assert asked.count("/a.png?v=1") == 1
+
+
+def test_status_shows_line_or_page(pager, tmp_path):
+    from PIL import Image
+
+    p = pager(numbers(tmp_path)).wait("1/100  0%")
+    p.press("5", "0", "g").wait("50/100  49%")
+    p.press("G").wait("90/100  END")
+    pages = [Image.new("RGB", (200, 280), c) for c in ("red", "green", "blue")]
+    pages[0].save(tmp_path / "p.pdf", save_all=True, append_images=pages[1:])
+    q = pager("p.pdf", graphics=True, rows=30).wait("1/3  0%")
+    q.press("2", "g").wait("2/3")
+    q.press("G").wait("3/3  END")
+    q.press("=").wait("page 3 of 3")
+
+
+def test_status_of_a_stream_has_no_final_total(pager):
+    with subprocess.Popen(["sh", "-c", "seq 1 100; sleep 30"], stdout=subprocess.PIPE, start_new_session=True) as feed:
+        pager(stdin=feed.stdout).wait("1/100+")
+        os.killpg(feed.pid, 9)
+
+
+def test_status_learns_the_total_of_a_long_file(pager, tmp_path):
+    pager(numbers(tmp_path, 200_000)).wait("1/200000  0%")
+
+
+def test_status_of_binary_content(pager, tmp_path):
+    (tmp_path / "b.bin").write_bytes(bytes(range(256)) * 10)
+    pager("b.bin").wait("1/160  0%").press("G").wait("END")

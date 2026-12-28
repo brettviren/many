@@ -5,7 +5,9 @@ matter little.  `DocView` holds lines that `pager.layout` made in advance.
 """
 
 import os
+import stat
 from bisect import bisect_right
+from functools import cached_property
 
 from . import ansi
 from .lines import Line, Span, expand_tabs
@@ -13,6 +15,7 @@ from .style import PLAIN
 from .width import clean
 
 CHUNK = 1 << 18
+EAGER = 64_000_000  # larger files are read only as far as needed
 
 
 class LineStore:
@@ -35,6 +38,20 @@ class LineStore:
     @property
     def complete(self):
         return self.fd is None
+
+    @cached_property
+    def file_size(self):
+        """Size of the input if it is a regular file, else None."""
+        try:
+            info = os.fstat(self.fd)
+        except (OSError, TypeError):
+            return None
+        return info.st_size if stat.S_ISREG(info.st_mode) else None
+
+    @property
+    def eager(self):
+        """Whether to read to the end when idle, to know the number of lines."""
+        return self.fd is not None and self.file_size is not None and self.file_size <= EAGER
 
     def _drop_tail(self):
         """Take back an unfinished last line so that more can be added."""
@@ -160,6 +177,7 @@ class HexStore:
     complete = True
     styles = {}
     fd = None
+    eager = False
 
     def __init__(self, data):
         self.size = len(data)
@@ -186,8 +204,9 @@ class DocView:
     is_document = True
     complete = True
 
-    def __init__(self, lines, headings=(), title=None):
+    def __init__(self, lines, headings=(), title=None, pages=()):
         self.lines = lines
+        self.pages = list(pages)  # first line of each page of paged content
         self.headings = list(headings)  # (line index, level, text)
         self.title = title
         self._starts = None
