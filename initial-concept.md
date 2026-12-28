@@ -1,0 +1,33 @@
+We wil develop a Python package, module and CLI entry point named `pager`.  It will act similar to usual Linux pagers like `more` or `less` but will have these additional features, in nor particular order:
+
+- Detect file type from file name extension and file "magic".
+- Detect file content type from file "magic" when content is read from stdin.
+- Provide explicit CLI option overrides for this detection.
+- Render file content to the terminal "beautifully" making use of both kitty graphics protocol and kitty text resizing protocol.
+- Handle rendering a variety of file formats including plain text, markdown, org as well as various source code and configuration file formats.
+- Interpret markdown and org syntax to apply rendering of sections, special type faces (italic, bold) and code blocks.
+- Will apply syntax highlighting to code/config file content and code blocks in markdown or org.
+- The conventional "no color" CLI options and shell environment variables will turn off syntax highlighting and other coloring.
+- Will optionally typeset the original content (eg with `pdflatex`, `latexmk`, `pandoc` or other document "compilers") and render the typeset version eg PDF to the terminal.
+- Will optionally render code blocks graphically when they provide graphical description language code such as for GraphViz dot, mermaid, plantuml.  A key binding allows toggling between image view, code view or both.
+- All key bindings are configurable with defaults chosen to match `less` and Emacs.
+- Provide less-style `/<search-term> ENTER` type searching with less-style search-term navigation keys.
+- Provide fuzzy-search `<search-as-I-type>` with Emacs-style Ctrl-s or Ctrl-r key bindings.  Fuzzy search is stopped with ESC and entered search term becomes like one entered a less-style `/<search-term> ENTER` so that less-style search term navigation keys become active.
+- General view navigation commands and default key bindings are taken as from `less`.
+- Implements a "watch" mode where the render is refreshed as the file is modified and saved.  The render may include a typesetting phase.  Refreshing the render keeps the view at the same location.
+- The package is allowed to use `pandoc` and `emacs` and other well known tools as helpers.  If/when emacs is used, an emacs daemon should be spawned by any `pager` call needed it or by an explicit `pager emacs start` and which can be stopped with a `pager emacs stop`.  The emacs instance should be shared by all `pager` calls made by the user but not across users.
+- Emacs as used by `pager` includes its own Emacs configuration and elisp, distributed or installed by `pager` and kept distinct from the user's Emacs configuration.  The `pager` user should not need to know about Emacs to gain the benefits. 
+- The package makes use of caching based on content hashes or other ways as needed to assure low latency to showing a rendered view.  It may make use of an sqlite3 database file and/or saving files under `~/.cache/pager/` and/or `~/.local/state/pager/` as per XDG guidelines and with configurable and CLI option overrides.  Caching may be done on whole file content or one parts of file content such as source code blocks.
+- The `pager` program should work well with no configuration but does consider a `~/.config/pager/config.toml` and any `~/.config/pager/<hostname>.toml` files.  Again, following XDG guidelines with CLI override.
+- Inline images are sized in some "smart" way to assure large images fit into the terminal.  Small images are expanded to be seen better but also in a moderate way so that small icon does not fill the entire screen.
+- The Python module follows a flexible pipeline architecture where pipelines are determined in part by input file or file content type and constraints or requirements given by the user (eg, to render via PDF or not).
+- To satisfy the goal of "fast" and "beautiful", expect to have various competing pipeline elements and pipelines with various configuration settings.  Part of development will be a subjective choice of "best" which will set defaults.  "Best" defaults may change over time and in any case the user may choose their own defaults via configuration file entries.
+- Some variations to consider is rendering source code blocks to SVG may be faster and more beautiful than rendering to PNG while viewing SVG in Kitty is rather slower than viewing PNG.
+- When rendering with color, a color theme is consulted on a per content type basis and based on the terminal background with a dark and a light variant.  One content type is "document" with elements like title, section heading and its depth, italic, bold as well as prose blocks such as quote, note, warning.  Other content types are based on the type of source code in a code block or source file: Python, C++, etc.
+- The `pager` will supply a native (in Python) syntax highlighting engine as well as delegating to Emacs or other external syntax highlighters.
+- As part of being "fast", `pager` should start quickly and thus follow a "lazy loading" approach to importing Python modules.  
+- Use Click for the CLI and include a `pager completions` sub-command that emits shell completion code using Click's support and include completion for any CLI parts that are dynamically determined (this needs a minimum click version of 8.4.2).
+- Provides `docs/howto/*.md` files giving very brief user guides on how to use pager for various things.  
+- Provides `pager config` with sub commands to view, modify, understand and manage configuration.
+- Provides a `docs/design.md` giving a brief, high-level description of the code architecture and design.
+- Provides a very brief `README.md` showing how to install pager with `uv` and assuming it's source will be available from `brettviren/pager` on github.
