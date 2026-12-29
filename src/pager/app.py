@@ -95,8 +95,7 @@ def probe_file(cache):
 
 def print_lines(ctx, view, mode, write):
     """Write a whole view as terminal output."""
-    from .lines import Span, spans_width
-    from .style import PLAIN
+    from .lines import Span, fill_end, spans_width
     from .viewer import Viewer
 
     clip = Viewer.clip
@@ -137,12 +136,7 @@ def print_lines(ctx, view, mode, write):
             spans = clip(None, spans, ctx.cols)
         text = T.encode(spans, mode)
         if line.fill is not None and line.width and mode != "none":
-            margin = 0
-            for part, style in line.prefix:
-                if style != PLAIN or part.strip():
-                    break
-                margin += len(part)
-            pad = min(ctx.cols, margin + line.width) - spans_width(spans)
+            pad = min(ctx.cols, fill_end(line)) - spans_width(spans)
             if pad > 0:
                 text += T.encode([Span(" " * pad, line.fill)], mode)
         write(text + "\n")
@@ -228,6 +222,7 @@ def view_files(cfg, paths, opts):
         viewer.mode = mode
         for problem in cfg.problems + viewer.keymap.problems:
             viewer.say(problem, True)
+        ctx.mouse = cfg["mouse.enabled"]
         viewer.show(0)
         if (
             cfg["quit_if_one_screen"]
@@ -237,6 +232,9 @@ def view_files(cfg, paths, opts):
             and fits_screen(viewer)
         ):
             terminal.cooked()
+            if ctx.mouse:
+                ctx.mouse = False  # what is printed has no use for buttons
+                viewer.relayout()
             while viewer.pool and any(j.started and not j.path and not j.error for j in ctx._diagrams.values()):
                 import time
 

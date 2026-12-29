@@ -8,9 +8,10 @@ from bisect import bisect_right
 from collections import deque
 
 from . import term as T
+from .doc import NOTE, NOTE_REF
 from .errors import PagerError
 from .keys import COMMANDS, Keymap
-from .lines import Line, Span, highlight_spans, spans_width, split_rows
+from .lines import Line, Span, fill_end, highlight_spans, spans_width, split_rows
 from .search import Search
 from .style import PLAIN
 from .width import clean, cut, fit, text_width
@@ -49,6 +50,27 @@ class Frame:
         self.images = {}  # (image id, place) to (row, col, cols, crop)
 
 
+class Selection:
+    """Text chosen with the mouse, between two characters of a view.
+
+    Each is a tuple of its line, where it starts and where it ends.  A `free`
+    selection holds all that is on the screen, others leave out decoration.
+    """
+
+    def __init__(self, anchor, pointer, free=False):
+        self.anchor = anchor
+        self.free = free
+        self.head = None  # until the pointer moves
+        self.pointer = pointer  # screen (column, row)
+        self.pressed = pointer[1]  # screen row
+        self.active = True  # the button is down
+
+    def bounds(self):
+        """The ``(line, character)`` positions of the start and the end."""
+        low, high = sorted((self.anchor, self.head))
+        return low[:2], (high[0], high[2])
+
+
 class Viewer:
     def __init__(self, terminal, ctx, files, make_content, watch=False):
         self.term = terminal
@@ -70,6 +92,7 @@ class Viewer:
         self.search = None
         self.current = None  # the match last moved to, as parts
         self.show_matches = True
+        self.selection = None
         self.message = None
         self.message_error = False
         self.keys = deque()
@@ -162,7 +185,7 @@ class Viewer:
         self.term.raw()
         start = "\x1b[?1049h" if self.alternate else "\n" * (self.ctx.rows - 1)
         # Bracketed: hide cursor, no autowrap, unambiguous key codes.
-        self.term.write(start + "\x1b[?25l\x1b[?7l\x1b[>1u")
+        self.term.write(start + "\x1b[?25l\x1b[?7l\x1b[>1u" + (T.MOUSE_ON if self.ctx.mouse else ""))
         self.shown = None
         self.active = True
 
@@ -170,7 +193,7 @@ class Viewer:
         if not self.active:
             return
         self.active = False
-        out = "\x1b[<u\x1b[?7h\x1b[?25h"
+        out = (T.MOUSE_OFF if self.ctx.mouse else "") + "\x1b[<u\x1b[?7h\x1b[?25h"
         if self.alternate:
             out = self.forget_images() + out + "\x1b[?1049l"
         else:
@@ -298,17 +321,30 @@ class Viewer:
             out += [(a, b, here if now else style) for n, a, b in match if n == i]
         return out
 
+    def selected_range(self, i):
+        """The selected character range of a line, as `match_ranges` has it."""
+        if self.selection is None or self.selection.head is None:
+            return []
+        low, high = self.selection.bounds()
+        if not low[0] <= i <= high[0]:
+            return []
+        style = self.ctx.theme.document("selection") if self.mode != "none" else PLAIN._replace(attrs=16)
+        first = self.view.first(i, self.selection.free)
+        size = len(self.view.line(i).shown)
+        return [(low[1] if i == low[0] else first, high[1] if i == high[0] else size, style)]
+
+    def prefix(self, line, i):
+        """The prefix of a line, showing the selected part."""
+        size = sum(len(s.text) for s in line.prefix)
+        return highlight_spans(line.prefix, [(a + size, b + size, s) for a, b, s in self.selected_range(i)])
+
     def encode_line(self, line, i, scale=None):
         spans = highlight_spans(line.spans, self.match_ranges(i)) if line.spans else []
-        spans = self.clip([*line.prefix, *spans], self.ctx.cols, scale)
+        spans = highlight_spans(spans, self.selected_range(i))
+        spans = self.clip([*self.prefix(line, i), *spans, *line.suffix], self.ctx.cols, scale)
         text = T.encode(spans, self.mode, scale)
         if line.fill is not None and line.width:
-            margin = 0
-            for text_, style in line.prefix:
-                if style != PLAIN or text_.strip():
-                    break
-                margin += text_width(text_)
-            pad = min(self.ctx.cols, margin + line.width) - T.cells(spans)
+            pad = min(self.ctx.cols, fill_end(line)) - T.cells(spans)
             if pad > 0:
                 text += T.encode([Span(" " * pad, line.fill)], self.mode)
         return text
@@ -328,7 +364,7 @@ class Viewer:
 
     def compose_scaled(self, frame, row, line, i, sub, count, total):
         if count == total:
-            prefix = T.encode(line.prefix, self.mode)
+            prefix = T.encode(self.prefix(line, i), self.mode)
             body = Line(line.spans)
             frame.rows[row] = prefix + self.encode_line(body, i, line.scale)
             for r in range(row + 1, row + count):
@@ -344,10 +380,10 @@ class Viewer:
             start = sum(len(s.text) for r in self.rows_of(i)[:sub] for s in r)
         else:
             rows, start = [line.spans], 0
-        ranges = self.match_ranges(i)
+        overlays = [r for r in (self.match_ranges(i), self.selected_range(i)) if r]
         for n, spans in enumerate(rows):
             length = sum(len(s.text) for s in spans)
-            if ranges:
+            for ranges in overlays:
                 here = [(a - start, b - start, s) for a, b, s in ranges if b > start and a < start + length]
                 spans = highlight_spans(spans, [(max(0, a), b, s) for a, b, s in here])
             start += length
@@ -381,7 +417,7 @@ class Viewer:
 
     def compose_image(self, frame, row, line, i, sub, count):
         image = line.image
-        prefix = T.encode(line.prefix, self.mode)
+        prefix = T.encode(self.prefix(line, i), self.mode)
         for r in range(row, row + count):
             frame.rows[r] = prefix
         col = T.cells(line.prefix)
@@ -610,8 +646,8 @@ class Viewer:
         visible = i >= self.file.top and row < self.page and (i > self.file.top or inner >= self.file.sub)
         if visible and i == n and row + inner - (sub if i == self.file.top else 0) < self.page:
             return
-        self.goto(i, inner)
-        self.move(-(self.page // 4))
+        self.file.top, self.file.sub = i, inner
+        self.move(-(self.page // 4))  # this also stops at the end
         if self.view.line(i).wrap and not self.wrap:
             column = text_width(self.view.line(i).text[:char])
             if not self.left <= column < self.left + self.text_width():
@@ -658,7 +694,7 @@ class Viewer:
     def show(self, index, wanted=None):
         """Switch to a file, making its view if needed."""
         self.at = index
-        self.current = None
+        self.current = self.selection = None
         self.left = 0
         self.row_cache.clear()
         if self.file.view is None or wanted:
@@ -715,7 +751,7 @@ class Viewer:
         state.view = new
         if state is self.file:
             self.row_cache.clear()
-            self.current = None
+            self.current = self.selection = None
         if old is None or not keep:
             state.top = state.sub = 0
         else:
@@ -749,7 +785,7 @@ class Viewer:
         block, offset, total = place_in_block(old, state.top, state.sub)
         new = self.lay(state.content, state)
         state.view = new
-        self.current = None
+        self.current = self.selection = None
         if self.at_block(new, block, offset, total, state):
             self.goto(state.top, state.sub)
 
@@ -885,6 +921,178 @@ class Viewer:
         if (self.file.top, self.file.sub) != start:
             self.file.marks["'"] = start
 
+    # The mouse.  The terminal keeps what is done with Shift to itself.
+
+    def mouse(self, event):
+        button, action, col, row = event
+        if button in (64, 65):
+            lines = self.cfg["mouse.wheel_lines"]
+            self.move(lines if button == 65 else -lines)
+            if self.selection and self.selection.active and self.selection.head:
+                self.drag()
+        elif button == 0 and action == "press":
+            self.press(col, row)
+        elif button == 0 and action == "drag":
+            if self.selection and self.selection.active:
+                self.selection.pointer = col, row
+                self.drag()
+        elif button == 0 and self.selection and self.selection.active:
+            self.selection.active = False
+            if self.selection.head is None:
+                self.selection = None
+                self.click(col, row)
+            else:
+                self.copy_selection()
+
+    def press(self, col, row):
+        self.message = self.selection = None
+        i = self.line_at(row)[0]
+        if row >= self.page or not len(self.view):
+            return
+        if i < len(self.view) and (button := self.button_at(i, col)):
+            self.press_button(i, button)
+            return
+        region = self.view.region(i) if i < len(self.view) else None
+        free = region is None
+        if free:
+            region = range(len(self.view))
+        if not region:
+            return
+        self.selection = Selection(self.character_at(col, row, region, free), (col, row), free)
+
+    def region(self):
+        """The lines that the selection may cover."""
+        held = self.selection
+        return range(len(self.view)) if held.free else self.view.region(held.anchor[0])
+
+    def drag(self):
+        """Extend the selection to the pointer."""
+        held = self.selection
+        col, row = held.pointer
+        held.head = self.character_at(col, min(row, self.page - 1), self.region(), held.free)
+
+    def drag_step(self):
+        """Rows to scroll as the pointer is held at an edge of the screen."""
+        held = self.selection
+        if held is None or not held.active or held.head is None:
+            return 0
+        row = held.pointer[1]
+        region = self.region()
+        if row <= 0 < held.pressed and (self.file.top, self.file.sub) > (region[0], 0):
+            return -1
+        if row >= self.page and self.line_at(self.page - 1)[0] <= region[-1] and not self.at_end():
+            return 1
+        return 0
+
+    def copy_selection(self, text=None):
+        """Copy the selected text, or another one that stands for it."""
+        text = text or self.view.selected_text(*self.selection.bounds(), self.selection.free)
+        if not text or self.selection.free and not text.strip():
+            return
+        self.term.write(T.copy_text(text, self.cfg["mouse.copy_to"]))
+        lines = text.count("\n") + 1
+        count, unit = (lines, "line") if lines > 1 else (len(text), "character")
+        self.say(f"Copied {count} {unit}{'s' if count > 1 else ''}")
+
+    def line_at(self, row):
+        """The line on a screen row and the row within it."""
+        i, sub = self.file.top, self.file.sub + row
+        while i < len(self.view) and sub >= (height := self.height(i)):
+            i, sub = i + 1, sub - height
+        return i, sub
+
+    def button_at(self, i, col):
+        """The `Button` at a cell of a line, or None."""
+        line = self.view.line(i)
+        if line.buttons:
+            col -= T.cells(line.prefix) + T.cells(line.spans)
+            for span in line.suffix:
+                size = T.cells([span])
+                if 0 <= col < size:
+                    return line.buttons.get(span.text)
+                col -= size
+        return None
+
+    def press_button(self, i, button):
+        """Select and copy what a button stands for."""
+        region = self.view.button_region(i, button)
+        if not region:
+            return self.say("Nothing to copy")
+        size = len(self.view.line(region[-1]).shown)
+        self.highlight((region[0], self.view.first(region[0], False), 0), (region[-1], size, size))
+        return self.copy_selection(button.text)
+
+    def highlight(self, start, end):
+        """Show a selection that the mouse does not change."""
+        self.selection = Selection(start, (0, 0))
+        self.selection.head = end
+        self.selection.active = False
+
+    def click(self, col, row):
+        """Follow a link within the document."""
+        i, _ = self.line_at(row)
+        if not self.view.is_document or i >= len(self.view):
+            return
+        line = self.view.line(i)
+        for scale, spans in ((None, line.prefix), (line.scale, line.spans)):
+            for span in spans:
+                size = T.cells([span], scale)
+                if 0 <= col < size:
+                    return self.go_note(span.style.link or "")
+                col -= size
+
+    def go_note(self, link):
+        """Go from a footnote marker to the footnote, or back."""
+        if link.startswith(NOTE):
+            other = NOTE_REF + link[len(NOTE) :].rpartition(">")[0] + ">1"
+        elif link.startswith(NOTE_REF):
+            other = NOTE + link[len(NOTE_REF) :]
+        else:
+            return
+        found = self.view.find_link(other)
+        if found is None:
+            return self.say("The other end of this link is not shown", True)
+        start = (self.file.top, self.file.sub)
+        self.reveal(found[0], max(0, found[1]))
+        if (self.file.top, self.file.sub) != start:
+            self.file.marks["'"] = start
+        self.highlight(found, found)
+
+    def character_at(self, col, row, region, free):
+        """The character at a cell, or the nearest one of the lines `region`.
+
+        The result is empty beside the text: ``(line, start, start)``.
+        """
+        i, sub = self.line_at(row)
+        if i < region[0]:
+            i, col = region[0], -1
+        elif i > region[-1]:
+            i, col = region[-1], 1 << 30
+        line = self.view.line(i)
+        first = self.view.first(i, free)
+        if not line.wrap:
+            before = T.cells(line.prefix)
+            size = sum(len(s.text) for s in line.prefix)
+            if 0 <= col < before:
+                start, end = (n - size for n in T.character_at(line.prefix, col))
+            elif col < 0 or line.image is not None:
+                start = end = 0 if col >= 0 else first
+            else:
+                start, end = T.character_at(line.spans, col - before, line.scale)
+            return (i, start, end) if start >= first else (i, first, first)
+        start, spans = 0, line.spans
+        col -= self.gutter()
+        if self.wrap:
+            rows = self.rows_of(i)
+            sub = min(sub, len(rows) - 1)
+            spans, start = rows[sub], sum(len(s.text) for r in rows[:sub] for s in r)
+        elif col >= 0:
+            col += self.left
+        if col < 0:
+            return i, start, start
+        at, end = T.character_at(spans, col)
+        return i, start + at, start + end
+
     # The main loop
 
     def run(self, commands=()):
@@ -938,7 +1146,8 @@ class Viewer:
         if not self.keys or self.prompt:
             self.draw()
         if self.keys:
-            return self.key(self.keys.popleft())
+            key = self.keys.popleft()
+            return self.mouse(key) if isinstance(key, T.Mouse) else self.key(key)
         store = getattr(self.view, "store", None)
         fds = [self.term.fd_in, self.wake_r]
         # Read ahead of the screen, but let a fast writer wait.
@@ -949,6 +1158,8 @@ class Viewer:
         ):
             fds.append(store.fd)
         timeout = self.cfg["watch_interval"] if self.watch or self.follow else None
+        if self.drag_step():
+            timeout = 0.05
         try:
             ready = select.select(fds, [], [], timeout)[0]
         except InterruptedError:
@@ -963,6 +1174,9 @@ class Viewer:
                 self.goto(*self.last_position())
         if self.term.fd_in in ready or self.term.pending:
             self.keys.extend(self.term.read_keys())
+        elif self.drag_step():
+            self.move(self.drag_step())
+            self.drag()
         if (self.watch or self.follow) and time.monotonic() - self.last_check >= self.cfg["watch_interval"]:
             self.last_check = time.monotonic()
             self.check_file()
@@ -1343,7 +1557,7 @@ class Viewer:
         self.files.append(state)
         self.at = len(self.files) - 1
         self.row_cache.clear()
-        self.current = None
+        self.current = self.selection = None
 
     def do_suspend(self, _):
         self.leave()
@@ -1361,7 +1575,7 @@ class Viewer:
         self.files.pop()
         self.at, self.help_from = self.help_from, None
         self.row_cache.clear()
-        self.current = None
+        self.current = self.selection = None
 
     # Commands given at start, as in "pager +/word file"
 

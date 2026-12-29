@@ -55,6 +55,8 @@ def test_search(pager, tmp_path):
     assert "line 51" in p.lines
     p.press("/", "absent", "\r")
     assert "No match" in p.status
+    p.press("/", "line 100", "\r")
+    assert "line 100" in p.lines and "END" in p.status
     p.press("?", "line 7$", "\r")
     assert "line 7" in p.lines
 

@@ -51,9 +51,12 @@ class Quote(Block):
 
 
 class Item(Block):
-    """A list item.  `check` is None, "todo", "done" or "partial"."""
+    """A list item.  `check` is None, "todo", "done" or "partial".
 
-    __slots__ = fields = ("blocks", "check", "term")
+    `refs` holds links to the markers of a footnote.
+    """
+
+    __slots__ = fields = ("blocks", "check", "term", "refs")
 
 
 class List(Block):
@@ -61,9 +64,23 @@ class List(Block):
 
 
 class Table(Block):
-    """`head` and `rows` hold rows of cells, each cell a list of runs."""
+    """`head` and `rows` hold rows of cells, each cell a list of runs.
 
-    __slots__ = fields = ("head", "rows", "aligns", "caption")
+    `source` is the markup of the table, if known.
+    """
+
+    __slots__ = fields = ("head", "rows", "aligns", "caption", "source")
+
+    def csv(self):
+        """The text of the cells as comma-separated values."""
+        import csv
+        import io
+
+        rows = [[plain(cell) for cell in row] for row in (*self.head, *self.rows)]
+        columns = max(map(len, rows), default=0)
+        out = io.StringIO()
+        csv.writer(out, lineterminator="\n").writerows(row + [""] * (columns - len(row)) for row in rows)
+        return out.getvalue().removesuffix("\n")
 
 
 class Image(Block):
@@ -86,6 +103,58 @@ class Document:
     def __init__(self, blocks, title=None):
         self.blocks = blocks
         self.title = title
+        link_footnotes(blocks)
+
+
+# Links between footnotes and their markers are "#fn>LABEL>N" and "#fnref>LABEL>N"
+# for the Nth marker.  Each kind leads to where the other one is.
+NOTE, NOTE_REF = "#fn>", "#fnref>"
+
+
+def link_footnotes(blocks):
+    """Link footnote markers to the footnotes and these back to their markers."""
+    notes, markers = {}, []
+
+    def scan(runs):
+        for n, run in enumerate(runs or ()):
+            # An empty link is that of a marker with its footnote right behind.
+            if "footnote" in run.roles and run.href != "" and not (run.href or "").startswith(NOTE):
+                markers.append((runs, n))
+
+    def walk(blocks):
+        for block in blocks:
+            if isinstance(block, Heading):
+                scan(block.runs)
+            elif isinstance(block, Para | Lines):
+                scan(block.runs)
+            elif isinstance(block, Quote):
+                walk(block.blocks)
+            elif isinstance(block, Table):
+                for row in (*block.head, *block.rows):
+                    for cell in row:
+                        scan(cell)
+                scan(block.caption)
+            elif isinstance(block, Image):
+                scan(block.caption)
+            elif isinstance(block, List):
+                for item in block.items:
+                    if item.term and item.term[0].roles == ("footnote",):
+                        notes.setdefault(item.term[0].text, item)
+                    else:
+                        scan(item.term)
+                    walk(item.blocks)
+
+    walk(blocks)
+    for runs, n in markers:
+        label = runs[n].text
+        note = notes.get(label)
+        if note is None:
+            continue
+        note.refs = note.refs or []
+        place = f"{label}>{len(note.refs) + 1}"
+        runs[n] = runs[n]._replace(href=NOTE + place)
+        note.refs.append(NOTE_REF + place)
+        note.term[0] = note.term[0]._replace(href=note.refs[0])
 
 
 ADMONITIONS = {

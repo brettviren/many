@@ -17,8 +17,21 @@ Span = namedtuple("Span", "text style")
 Scale = namedtuple("Scale", "s n d")
 
 
+# Where a line of a source block comes from: the rows of the whole block, the
+# number of its row or None for a frame line, and the offset of its text there.
+CodePlace = namedtuple("CodePlace", "rows row start")
+
+
+# A button copies `text`, or else the block that it is in without the first
+# `skip` lines from the one with the button.
+Button = namedtuple("Button", "text skip", defaults=(None, 0))
+
+
 class Line:
-    __slots__ = ("spans", "prefix", "cont", "scale", "image", "block", "fill", "width", "wrap", "_text")
+    __slots__ = (
+        "spans", "prefix", "cont", "scale", "image", "block", "fill", "width", "wrap", "code", "sections", "lead",
+        "table", "frame", "suffix", "buttons", "_text",
+    )  # fmt: skip
 
     def __init__(self, spans=(), prefix=(), cont=None, scale=None, image=None, block=0, fill=None, width=0, wrap=False):
         self.spans = spans
@@ -32,6 +45,13 @@ class Line:
         self.fill = fill  # style that pads the content out to `width` cells
         self.width = width
         self.wrap = wrap
+        self.code = None  # the `CodePlace` of a line of a source block
+        self.sections = ()  # quotes, notes and such that hold the line, innermost first
+        self.lead = 0  # number of spans that end `prefix` and belong to the text of the innermost
+        self.table = None  # the same object for all lines of a table
+        self.frame = False  # there is nothing here but buttons
+        self.suffix = ()  # spans after the text, which only show buttons
+        self.buttons = {}  # text of a span in `suffix` to its `Button`
         self._text = None
 
     @property
@@ -39,6 +59,11 @@ class Line:
         if self._text is None:
             self._text = "".join([s[0] for s in self.spans])
         return self._text
+
+    @property
+    def shown(self):
+        """The text on the screen.  An image may have text that only search sees."""
+        return "" if self.image is not None else self.text
 
     @property
     def height(self):
@@ -130,6 +155,16 @@ def split_rows(spans, width):
     return rows
 
 
+def fill_end(line):
+    """The column up to which the `fill` of a line goes."""
+    start = 0
+    for text, style in line.prefix:
+        if style.bg is not None and style.bg == line.fill.bg:
+            break  # the filled area begins here
+        start += text_width(text)
+    return start + line.width
+
+
 def expand_tabs(spans, size=8):
     if not any("\t" in s[0] for s in spans):
         return spans
@@ -144,6 +179,42 @@ def expand_tabs(spans, size=8):
             col += pad + text_width(part)
         out.append(Span(buf, style))
     return out
+
+
+def tab_offset(text, at, size=8, after=False):
+    """The offset in `text` of the character at `at` once tabs are expanded.
+
+    A position inside of a tab gives the tab, or what is `after` it.
+    """
+    if "\t" not in text[:at]:
+        return at
+    shown = col = 0
+    for n, (cluster, width) in enumerate(_each(text)):
+        width = size - col % size if cluster == "\t" else width
+        shown += width if cluster == "\t" else 1
+        if shown > at:
+            return n + (after and shown - at < width and cluster == "\t")
+        col += width
+    return len(text)
+
+
+def _each(text):
+    """Characters with their widths, counting a cluster at its first one."""
+    for cluster, width in clusters(text):
+        yield cluster[0], width
+        for c in cluster[1:]:
+            yield c, 0
+
+
+def cut_rows(rows, start, end, tab_width=8):
+    """Join source rows, keeping the first from `start` and the last to `end`.
+
+    Both are offsets in rows as shown, with tabs expanded.
+    """
+    rows = list(rows)
+    rows[-1] = rows[-1][: tab_offset(rows[-1], end, tab_width, after=True)]
+    rows[0] = rows[0][tab_offset(rows[0], start, tab_width) :]
+    return "\n".join(rows)
 
 
 def highlight_spans(spans, ranges):

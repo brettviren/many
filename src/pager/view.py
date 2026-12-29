@@ -5,12 +5,13 @@ matter little.  `DocView` holds lines that `pager.layout` made in advance.
 """
 
 import os
+import re
 import stat
 from bisect import bisect_right
 from functools import cached_property
 
 from . import ansi
-from .lines import Line, Span, expand_tabs
+from .lines import Line, Span, cut_rows, expand_tabs
 from .style import PLAIN
 from .width import clean
 
@@ -153,8 +154,21 @@ class TextView:
         if line is None:
             if len(self._made) > 5000:
                 self._made.clear()
-            line = self._made[i] = Line(self._spans(i), block=i, wrap=True)
+            spans = expand_tabs(self._spans(i), self.ctx.cfg["tab_width"])
+            line = self._made[i] = Line(spans, block=i, wrap=True)
         return line
+
+    def region(self, i):
+        """The lines that a selection from line `i` should stay within."""
+        return range(len(self))
+
+    def first(self, i, free):
+        return 0
+
+    def selected_text(self, start, end, free):
+        """The source between two ``(line, offset)`` positions."""
+        rows = ["".join(s.text for s in self._spans(i)) for i in range(start[0], end[0] + 1)]
+        return cut_rows(rows, start[1], end[1], self.ctx.cfg["tab_width"])
 
     def _spans(self, i):
         ctx = self.ctx
@@ -168,7 +182,7 @@ class TextView:
                     spans.append(Span(clean(text), code(self.lang, name)))
         else:
             spans, _ = ansi.parse_line(self.store.lines[i], self.store.styles.get(i, PLAIN))
-        return expand_tabs(spans, ctx.cfg["tab_width"])
+        return spans
 
 
 class HexStore:
@@ -204,8 +218,9 @@ class DocView:
     is_document = True
     complete = True
 
-    def __init__(self, lines, headings=(), title=None, pages=()):
+    def __init__(self, lines, headings=(), title=None, pages=(), tab_width=8):
         self.lines = lines
+        self.tab_width = tab_width
         self.pages = list(pages)  # first line of each page of paged content
         self.headings = list(headings)  # (line index, level, text)
         self.title = title
@@ -232,6 +247,99 @@ class DocView:
             self._starts = [h[0] for h in self.headings]
         at = bisect_right(self._starts, i) - 1
         return self.headings[at][2] if at >= 0 else None
+
+    def region(self, i):
+        """The lines that a selection from line `i` should stay within.
+
+        They are the code of a source block or else the innermost quote, note
+        or such.  None means that there is no limit.
+        """
+        line = self.lines[i]
+        if line.code is not None:
+            found = self._around(i, lambda x: x.code is not None and x.code.rows is line.code.rows)
+            code = [n for n in found if self.lines[n].code.row is not None]
+            return range(code[0], code[-1] + 1) if code else range(0)
+        if line.sections:
+            return self._around(i, lambda x: line.sections[0] in x.sections)
+        return None
+
+    def button_region(self, i, button):
+        """The lines that a button on line `i` selects."""
+        table = self.lines[i].table
+        found = self.region(i) if table is None else self._around(i, lambda x: x.table is table)
+        return range(max(found.start, i + button.skip), found.stop)
+
+    def find_link(self, link):
+        """The ``(line, start, end)`` of the text with a link, or None."""
+        for i, line in enumerate(self.lines):
+            at = self.first(i, True)
+            for text, style in (*line.prefix, *line.spans):
+                if style.link == link:
+                    return i, at, at + len(text)
+                at += len(text)
+        return None
+
+    def _around(self, i, test):
+        first, last = i, i + 1
+        while first and test(self.lines[first - 1]):
+            first -= 1
+        while last < len(self.lines) and test(self.lines[last]):
+            last += 1
+        return range(first, last)
+
+    def first(self, i, free):
+        """Offset of the first character of a line that can be selected.
+
+        Offsets count from the start of the text, so those in its prefix are
+        negative.  A `free` selection covers all that is on the screen.
+        """
+        line = self.lines[i]
+        if free:
+            return -sum(len(s.text) for s in line.prefix)
+        if line.code is not None or line.cont is not None:
+            return 0
+        return -sum(len(s.text) for s in line.prefix[len(line.prefix) - line.lead :])
+
+    def selected_text(self, start, end, free):
+        """The text between two ``(line, offset)`` positions.
+
+        It is as on the screen if `free`.  Else code is as in the source, and
+        wrapped lines are joined.
+        """
+        out = []
+        i = start[0]
+        while i <= end[0]:
+            line, at = self.lines[i], i
+            i += 1
+            if line.frame:
+                continue
+            low = start[1] if at == start[0] else self.first(at, free)
+            if line.code is not None and not free:
+                if line.code.row is None:
+                    continue
+                while (
+                    i <= end[0]
+                    and (code := self.lines[i].code)
+                    and code.rows is line.code.rows
+                    and code.row is not None
+                ):
+                    i += 1
+                last = self.lines[i - 1]
+                high = end[1] if i > end[0] else len(last.text)
+                rows = line.code.rows[line.code.row : last.code.row + 1]
+                text = cut_rows(rows, line.code.start + low, last.code.start + high, self.tab_width)
+            else:
+                prefix = "".join(s.text for s in line.prefix)
+                text = (prefix + line.shown).rstrip()
+                high = end[1] if at == end[0] else len(line.shown)
+                text = text[len(prefix) + low : len(prefix) + high]
+                if not free:
+                    # Verse is indented with spaces that do not break.
+                    text = re.sub("^\u00a0+", lambda m: " " * len(m[0]), text)
+            if out:
+                out.append("\n" if free or line.cont is None else line.cont)
+            out.append(text)
+        return "".join(out)
 
     def block_start(self, i):
         """First line of the block containing a line."""

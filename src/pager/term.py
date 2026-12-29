@@ -5,12 +5,17 @@ import os
 import re
 import select
 import time
+from collections import namedtuple
 
 from .lines import scaled_chunks
 from .style import luminance, sgr
-from .width import text_width
+from .width import clusters, cut, text_width
 
 ST = "\x1b\\"
+
+# Report buttons, the wheel and dragging, with coordinates as decimal numbers.
+MOUSE_ON = "\x1b[?1002h\x1b[?1006h"
+MOUSE_OFF = "\x1b[?1006l\x1b[?1002l"
 
 
 class Caps:
@@ -217,8 +222,14 @@ def _partial(data):
     return False
 
 
+# A mouse event at a cell counted from 0.  `button` is 0 for the left one, 64 and
+# 65 for the wheel.  `action` is "press", "drag" or "release".
+Mouse = namedtuple("Mouse", "button action col row")
+
 _KEY = re.compile(
-    r"\x1b\[(?P<args>[\d;:<=>?]*)(?P<csi>[A-Za-z~])"
+    r"\x1b\[<(?P<button>\d+);(?P<col>\d+);(?P<row>\d+)(?P<up>[Mm])"
+    r"|\x1b\[M[\s\S]{3}"  # the old mouse encoding, of terminals that lack the other
+    r"|\x1b\[(?P<args>[\d;:<=>?]*)(?P<csi>[A-Za-z~])"
     r"|\x1bO(?P<ss3>[A-Za-z])"
     r"|\x1b(?:[\]_P][^\x07\x1b]*)(?:\x07|\x1b\\)"
     r"|(?P<char>[\s\S])"
@@ -267,7 +278,10 @@ def _with_mods(name, bits, special):
 
 
 def decode_keys(data):
-    """Turn terminal input into Emacs-style key names such as C-x and <up>."""
+    """Turn terminal input into Emacs-style key names such as C-x and <up>.
+
+    Mouse events are among them as `Mouse` objects.
+    """
     text = data.decode("utf-8", "replace")
     keys = []
     at = 0
@@ -280,6 +294,11 @@ def decode_keys(data):
         at = m.end()
         if m["char"]:
             keys.append(_control(m["char"]))
+            continue
+        if m["button"]:
+            bits = int(m["button"])
+            action = "release" if m["up"] == "m" else "drag" if bits & 32 else "press"
+            keys.append(Mouse(bits & ~0b111100, action, int(m["col"]) - 1, int(m["row"]) - 1))
             continue
         final = m["ss3"] or m["csi"]
         if not final:
@@ -337,7 +356,7 @@ def encode(spans, mode, scale=None):
         if not text:
             continue
         codes = sgr(style, mode)
-        link = style.link if style.link and ":" in style.link else None
+        link = style.link if style.link and ":" in style.link and style.link[0] != "#" else None
         if link:
             out.append(f"\x1b]8;;{link}\x1b\\")
         if codes:
@@ -374,6 +393,35 @@ def cells(spans, scale=None):
         else:
             total += text_width(text)
     return total
+
+
+def character_at(spans, col, scale=None):
+    """The ``(start, end)`` offsets of the character that `encode` draws at a column.
+
+    Both are the length of the text when the column is after it.
+    """
+    at = 0
+    for text, style in _merged(spans):
+        if scale:
+            parts = [(part, wide) for part, _, wide in scaled_chunks(text, scale)]
+        elif style.shift:
+            parts = [(p := text[a : a + 14], -(-text_width(p) // 2)) for a in range(0, len(text), 14)]
+        else:
+            parts = [(text, text_width(text))]
+        for part, wide in parts:
+            if col < wide:
+                before, after = cut(part, col * text_width(part) // wide)
+                return at + len(before), at + len(before) + len(next(clusters(after))[0])
+            col -= wide
+            at += len(part)
+    return at, at
+
+
+def copy_text(text, where):
+    """Set the primary selection, the clipboard or both, by OSC 52."""
+    data = base64.b64encode(text.encode("utf-8", "replace")).decode()
+    places = {"primary": "p", "clipboard": "c"}.get(where, "pc")
+    return "".join(f"\x1b]52;{place};{data}{ST}" for place in places)
 
 
 def transmit_image(ident, path, by_file):

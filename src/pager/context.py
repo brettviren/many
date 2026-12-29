@@ -27,6 +27,7 @@ class Context:
         self.zoom = 1.0
         self.folder = "."
         self.filetype = None
+        self.mouse = False  # source blocks get a button to copy them
         self.fresh = False  # do not reuse typeset results
         self.warnings = []
         self.remote = {}  # URL to file of the images downloaded so far

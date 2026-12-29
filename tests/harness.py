@@ -1,5 +1,6 @@
 """Runs the program in a pseudo-terminal that answers like kitty."""
 
+import base64
 import fcntl
 import os
 import pty
@@ -16,7 +17,7 @@ import pyte
 
 REPLY = b"\x1b[6;20;10t\x1b]10;rgb:dddd/dddd/dddd\x1b\\\x1b]11;rgb:1111/1111/1111\x1b\\"
 _STRIP = re.compile(
-    rb"\x1b_G([^\x1b]*)\x1b\\|\x1b\]66;([^;]*);([^\x07]*)\x07|\x1b\]8;[^\x1b]*\x1b\\|\x1b\[[<>=][\d;]*u|\x1b\[\?2026[hl]|\x1b\[2J"
+    rb"\x1b_G([^\x1b]*)\x1b\\|\x1b\]66;([^;]*);([^\x07]*)\x07|\x1b\]8;[^\x1b]*\x1b\\|\x1b\[[<>=][\d;]*u|\x1b\]52;([pc]);([^\x1b]*)\x1b\\|\x1b\[\?2026[hl]|\x1b\[2J"
 )
 
 
@@ -27,6 +28,7 @@ class Pager:
         self.images = {}  # image number to the places where it shows
         self.errors = []  # uses of images that the terminal does not have
         self.sized = []  # (metadata, text) received by the text sizing protocol
+        self.copied = {}  # selection, p or c, to the text put there
         self.raw = b""
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
@@ -77,6 +79,8 @@ class Pager:
             self.image_command(dict(x.split("=") for x in self.graphics[-1].split(",")))
         elif m[2] is not None:
             self.sized.append((m[2].decode(), m[3].decode()))
+        elif m[4] is not None:
+            self.copied[m[4].decode()] = base64.b64decode(m[5]).decode()
         elif m[0] == b"\x1b[2J":
             self.images.clear()  # as kitty does
             return m[0]
@@ -119,6 +123,20 @@ class Pager:
             os.write(self.fd, key.encode() if isinstance(key, str) else key)
             self.pump()
         return self
+
+    def mouse(self, *events):
+        """Send mouse events: (button, column, row) with M for down or m for up."""
+        return self.press(*(f"\x1b[<{button};{col + 1};{row + 1}{kind}" for kind, button, col, row in events))
+
+    def drag(self, start, *others):
+        """Drag with the left button between (column, row) cells."""
+        moves = [("M", 32, *cell) for cell in others]
+        return self.mouse(("M", 0, *start), *moves, ("m", 0, *others[-1]))
+
+    def cell(self, text):
+        """The (column, row) of text on the screen."""
+        row = next(n for n, line in enumerate(self.lines) if text in line)
+        return self.lines[row].index(text), row
 
     @property
     def lines(self):

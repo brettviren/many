@@ -43,7 +43,7 @@ def _engine():
 
 
 def parse(text, folder="."):
-    reader = _Reader(folder)
+    reader = _Reader(folder, text)
     tokens = _engine().parse(text)
     blocks = reader.blocks(_Cursor(tokens), None)
     return Document(blocks, reader.title)
@@ -62,8 +62,9 @@ class _Cursor:
 
 
 class _Reader:
-    def __init__(self, folder):
+    def __init__(self, folder, text=""):
         self.folder = folder
+        self.text = text
         self.title = None
 
     def blocks(self, cur, end):
@@ -103,7 +104,7 @@ class _Reader:
         if kind == "dl_open":
             return [self.definitions(cur)]
         if kind == "table_open":
-            return [self.table(cur)]
+            return [self.table(tok, cur)]
         if kind == "hr":
             return [Rule()]
         if kind == "html_block":
@@ -168,9 +169,24 @@ class _Reader:
                 items[-1].blocks += self.blocks(cur, "dd_close")
         return List(items, tight=True)
 
-    def table(self, cur):
+    def table_source(self, tok):
+        """The lines of a table, without the marks of the blocks that hold it."""
+        import textwrap
+
+        first, last = tok.map
+        lines = re.sub(r"\r\n?", "\n", self.text).split("\n")[first:last]
+        if tok.level:
+            lines[0] = re.sub(
+                r"^((?:\s*>)*\s*)(?:(?:[-+*]|\d+[.)])\s+)+", lambda m: m[1] + " " * len(m[0][len(m[1]) :]), lines[0]
+            )
+            while all(re.match(r"\s*>", x) for x in lines):
+                lines = [re.sub(r"^\s*> ?", "", x) for x in lines]
+        return textwrap.dedent("\n".join(lines)).strip("\n")
+
+    def table(self, tok, cur):
         head, rows, aligns = [], [], []
         in_head = False
+        source = self.table_source(tok)
         while (tok := cur.next()) is not None and tok.type != "table_close":
             if tok.type in ("thead_open", "thead_close"):
                 in_head = tok.type == "thead_open"
@@ -180,7 +196,7 @@ class _Reader:
                 if in_head:
                     aligns.append((tok.attrGet("style") or "").rpartition(":")[2] or None)
                 (head if in_head else rows)[-1].append(self.inline(cur.next()))
-        return Table(head, rows, aligns)
+        return Table(head, rows, aligns, source=source)
 
     def front_matter(self, text):
         out = []

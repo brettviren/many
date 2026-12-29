@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from pager.doc import Code, Heading, Image, Lines, List, Para, Quote, Rule, Table, plain
+from pager.doc import Code, Heading, Image, Lines, List, Para, Quote, Rule, Run, Table, plain
 from pager.parse import markdown, org, pandoc
 
 
@@ -187,3 +187,68 @@ def test_remote_image_urls():
     want = [f"http://a/{n}" for n in ("h.svg", "x.png", "l.gif", "t.jpg")]
     assert document_urls(markdown.parse(text).blocks) == want
     assert document_urls(org.parse("- [[http://a/o.png]]\n").blocks) == ["http://a/o.png"]
+
+
+def tables(blocks):
+    for block in blocks:
+        if isinstance(block, Table):
+            yield block
+        yield from tables(getattr(block, "blocks", None) or [])
+        for item in getattr(block, "items", None) or []:
+            yield from tables(item.blocks)
+
+
+def test_org_table_source():
+    table = """\
+#+name: costs
+#+caption: Some costs
+#+attr_latex: :environment longtable
+| <l>  | <r5> |
+| Item | Cost |
+|------+------|
+| one  |    1 |
+| sum  |    1 |
+#+TBLFM: @>$2=vsum(@I..@-1)
+#+TBLFM: $3=$2"""
+    text = f"#+title: T\n{table}\n\nafter\n\n#+name: other\n\n| x |\n"
+    first, second = tables(org.parse(text).blocks)
+    assert first.source == table and second.source == "| x |"
+    assert first.csv() == "Item,Cost\none,1\nsum,1"
+    listed = "- item\n" + "\n".join("  " + x for x in table.split("\n")) + "\n- | y |\n"
+    first, second = tables(org.parse(listed).blocks)
+    assert first.source == table and second.source == "| y |"
+
+
+def test_markdown_table_source():
+    table = "| a | b |\n|:--|--:|\n| **x** | `y` |"
+    text = f"---\nk: v\n---\n\n{table}\n\n" + "".join(f"> {x}\n" for x in table.split("\n"))
+    text += "\n- | a | b |\n  |:--|--:|\n  | **x** | `y` |\n"
+    found = list(tables(markdown.parse(text).blocks))
+    assert [t.source for t in found] == [table] * 3
+    assert found[0].csv() == "a,b\nx,y"
+
+
+def test_csv_quotes_and_fills():
+    table = Table([], [[[Run('a "b"')], [Run("c\nd")]], [[Run("e")]]])
+    assert table.csv() == '"a ""b""","c\nd"\ne,'
+
+
+@pytest.mark.parametrize(
+    "parse, text",
+    [
+        (markdown.parse, "a[^n] and\n\n| b[^n] |\n|---|\n\n[^n]: note\n"),
+        (org.parse, "a[fn:n] and\n\n| b[fn:n] |\n\n[fn:n] note\n"),
+    ],
+)
+def test_footnotes_link_both_ways(parse, text):
+    blocks = parse(text).blocks
+    mark = [r for r in blocks[0].runs if r.roles == ("footnote",)]
+    cell = [r for r in (blocks[1].head or blocks[1].rows)[0][0] if r.roles == ("footnote",)]
+    assert [r.href for r in mark + cell] == ["#fn>[n]>1", "#fn>[n]>2"]
+    note = blocks[-1].items[0]
+    assert note.refs == ["#fnref>[n]>1", "#fnref>[n]>2"] and note.term[0].href == note.refs[0]
+
+
+def test_inline_and_missing_footnotes_have_no_links():
+    blocks = org.parse("a[fn:: inline] b[fn:gone]\n\n[fn:1] other\n").blocks
+    assert not any(r.href for r in blocks[0].runs) and blocks[1].items[0].refs is None

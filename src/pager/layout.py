@@ -6,12 +6,14 @@ import re
 from .doc import Heading, Image, Para, Run, plain
 from .errors import PagerError
 from .images import ImageRef, probe, smart_size, to_png
-from .lines import Line, Span, blank, parse_scale, scaled_width, spans_width
+from .lines import Button, CodePlace, Line, Span, blank, parse_scale, scaled_width, spans_width
 from .remote import image_urls
 from .style import PLAIN
 from .view import DocView
-from .width import clean, clusters, cut, text_width
+from .width import clean, clusters, cut, fit, text_width
 
+COPY_BUTTON = "⧉ copy"
+_MIN_TITLE = 8  # cells for a title to share a line with a button
 BULLETS = "•◦▪‣"
 _SUP = dict(
     zip(
@@ -77,7 +79,7 @@ class _Layout:
             pad = Span(" " * margin, PLAIN)
             for line in lines:
                 line.prefix = [pad, *line.prefix]
-        return DocView(lines, headings, document.title, pages)
+        return DocView(lines, headings, document.title, pages, self.cfg["tab_width"])
 
     def make(self, block, width, depth=0):
         return getattr(self, "_" + type(block).__name__.lower())(block, width, depth)
@@ -203,10 +205,33 @@ class _Layout:
                 lines += self.wrap([Span(clean(f"⚠ {err}"), self.style("error"))], width)
         return lines
 
+    def add_buttons(self, line, width, buttons):
+        """Put buttons at the right end of a line, given their texts and actions."""
+        style = self.style("button")
+        spans = [Span(" ", PLAIN) if n % 2 else Span(text, style) for text in buttons for n in range(2)][:-1]
+        free = width - spans_width([*line.prefix, *line.spans, *spans])
+        line.suffix = [Span(" " * max(0, free), PLAIN), *spans]
+        line.buttons = buttons
+        return line
+
+    def button_line(self, width, buttons):
+        line = self.add_buttons(Line(), width, buttons)
+        line.frame = True
+        return line
+
+    def section(self, lines):
+        """Mark lines as a section, which selections with the mouse stay within."""
+        here = object()
+        for line in lines:
+            if not line.sections:
+                line.lead = len(line.prefix)
+            line.sections = (*line.sections, here)
+        return lines
+
     def _lines(self, block, width, depth):
         base = self.style(block.role) if block.role else PLAIN
         runs = [r._replace(text=re.sub(r"(?m)^ +", lambda m: "\u00a0" * len(m[0]), r.text)) for r in block.runs]
-        return self.wrap(self.spans(runs, base), width)
+        return self.section(self.wrap(self.spans(runs, base), width))
 
     def _heading(self, block, width, depth):
         level = block.level
@@ -241,19 +266,25 @@ class _Layout:
 
     def _quote(self, block, width, depth):
         if block.kind == "plain":
-            return self.nested(block.blocks, width, depth)
+            return self.section(self.nested(block.blocks, width, depth))
         bar = self.style("quote.bar" if block.kind == "quote" else block.kind)
         lines = []
-        if block.title:
-            title = self.spans([Run(block.title)], self.style(block.kind))
-            lines += self.wrap(title, width - 2)
+        title = self.spans([Run(block.title)], self.style(block.kind)) if block.title else []
+        room = width - 2 - text_width(COPY_BUTTON) - 1
+        if self.ctx.mouse and title and room >= _MIN_TITLE:
+            lines += self.wrap(title, room)
+            self.add_buttons(lines[0], width - 2, {COPY_BUTTON: Button(skip=len(lines))})
+        else:
+            lines += self.wrap(title, width - 2) if title else []
+            if self.ctx.mouse:
+                lines.insert(0, self.button_line(width - 2, {COPY_BUTTON: Button(skip=len(lines) + 1)}))
         lines += self.nested(block.blocks, width - 2, depth)
         if block.kind == "quote":
             text = self.style("quote")
             for line in lines:
                 line.spans = [Span(s.text, text.over(s.style)) for s in line.spans]
         prefix = Span("▌ ", bar._replace(attrs=0))
-        for line in lines:
+        for line in self.section(lines):
             line.prefix = [prefix, *line.prefix]
         return lines
 
@@ -297,7 +328,7 @@ class _Layout:
             term = self.spans(item.term or [], PLAIN if footnotes else self.style("list.term"))
             if footnotes:
                 size = spans_width(term) + 1
-                lines = self.nested(item.blocks, max(8, width - size), depth + 1) or [blank()]
+                lines = self.nested(self.with_refs(item), max(8, width - size), depth + 1) or [blank()]
                 self.hang(lines, [*term, Span(" ", PLAIN)], size)
             else:
                 lines = self.wrap(term, width)
@@ -306,6 +337,18 @@ class _Layout:
                 lines += body
             out += lines
         return out
+
+    def with_refs(self, item):
+        """The blocks of a footnote, ending in links back to its markers."""
+        if not item.refs or not self.ctx.mouse:
+            return item.blocks
+        runs = []
+        for n, href in enumerate(item.refs, 1):
+            runs += [Run(" "), Run(f"↩{n if len(item.refs) > 1 else ''}", ("footnote",), href)]
+        if item.blocks and isinstance(item.blocks[-1], Para):
+            last = item.blocks[-1]
+            return [*item.blocks[:-1], Para([*last.runs, *runs], last.role)]
+        return [*item.blocks, Para(runs[1:])]
 
     def _table(self, block, width, depth):
         rows = [*block.head, *block.rows]
@@ -347,6 +390,16 @@ class _Layout:
             if block.head and n == len(block.head) - 1:
                 out.append(rule("├", "┼", "┤"))
         out.append(rule("└", "┴", "┘"))
+        if self.ctx.mouse:
+            buttons = {"csv": Button(clean(block.csv()))}
+            if block.source:
+                buttons["src"] = Button(clean(block.source))
+            if sum(len(x) + 3 for x in buttons) - 1 <= width:
+                buttons = {f"⧉ {name}": action for name, action in buttons.items()}
+            out.insert(0, self.button_line(sum(sizes) + 3 * columns + 1, buttons))
+        whole = object()
+        for line in out:
+            line.table = whole
         if block.caption:
             out += self.wrap(self.spans(block.caption, self.style("caption")), width)
         return out + self.remote([run for row in rows for cell in row for run in cell], width)
@@ -398,11 +451,21 @@ class _Layout:
         out = []
         label = " ".join(x for x in (block.lang, note) if x)
         head = clean(block.caption or "")
-        if label or head:
-            room = max(1, width - text_width(head) - text_width(label) - 2)
+        source = []  # the rows of code before tabs are expanded
+        if label or head or self.ctx.mouse:
             tag = self.style("codeblock.label")
-            spans = [Span(f" {head}" + " " * room + f"{label} ", tag)]
-            out.append(Line([], spans, fill=ground, width=width))
+            line = Line(fill=ground, width=width)
+            tail = f"{label} "
+            if self.ctx.mouse:
+                line.suffix = [Span(COPY_BUTTON, self.style("codeblock.button")), Span(" ", tag)]
+                line.buttons = {COPY_BUTTON: Button()}
+                size = spans_width(line.suffix)
+                if not label or text_width(tail) + size + 2 > width:  # the button matters more
+                    tail = ""
+                head = fit(head, width - text_width(tail) - size - 2)
+            room = max(1, width - 1 - text_width(head) - text_width(tail) - spans_width(line.suffix))
+            line.prefix = [Span(f" {head}" + " " * room + tail, tag)]
+            out.append(line)
         elif color:
             out.append(Line([], fill=ground, width=width))
         base = self.style(block.role) if block.role in ("drawer",) else PLAIN
@@ -413,13 +476,20 @@ class _Layout:
                     spans += parse_line(text)[0]
                 else:
                     spans.append(Span(clean(text), base.over(self.ctx.theme.code(lang, name))))
+            source.append("".join(s.text for s in spans))
             spans = expand_tabs(spans, self.cfg["tab_width"])
+            start = 0
             for n, part in enumerate(split_rows(spans, inner)):
                 part = [Span(t, ground.over(s)) for t, s in part]
                 cont = None if n == 0 else ""
-                out.append(Line(part, [Span(" ", ground)], cont=cont, fill=ground, width=width))
+                line = Line(part, [Span(" ", ground)], cont=cont, fill=ground, width=width)
+                line.code = CodePlace(source, len(source) - 1, start)
+                start += len(line.text)
+                out.append(line)
         if color:
             out.append(Line([], fill=ground, width=width))
+        for line in out:
+            line.code = line.code or CodePlace(source, None, 0)
         return out
 
     def _image(self, block, width, depth):

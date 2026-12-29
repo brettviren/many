@@ -42,6 +42,11 @@ OPTIONS = {
     ),
     "document.show_metadata": Opt(True, "Show author, date and front matter."),
     "document.show_drawers": Opt(False, "Show org property and other drawers."),
+    "mouse.enabled": Opt(
+        True, "Select text, copy source blocks and scroll with the mouse. False leaves the mouse to the terminal."
+    ),
+    "mouse.copy_to": Opt("both", "Where selected text goes.", ("both", "primary", "clipboard")),
+    "mouse.wheel_lines": Opt(3, "Lines to scroll for each step of the mouse wheel."),
     "image.max_height": Opt(0.8, "Largest image height as a fraction of the screen."),
     "image.upscale": Opt(3.0, "Largest magnification of small images."),
     "image.small": Opt(0.25, "Small images are magnified up to this fraction of the screen."),

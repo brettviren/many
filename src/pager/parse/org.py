@@ -28,6 +28,13 @@ _ITEM = re.compile(r"(\s*)([-+]|\d+[.)]|[A-Za-z][.)]|(?<=\s)\*)(?:\s+|$)(?:\[@(\
 _DRAWER = re.compile(r"\s*:([\w-]+):\s*$")
 _FIXED = re.compile(r"\s*:(?: (.*)|)$")
 _PLANNING = re.compile(r"\s*(?:SCHEDULED|DEADLINE|CLOSED): ")
+# Keywords that belong to the element below them.
+_AFFILIATED = re.compile(
+    r"\s*#\+(?:name|caption|attr_\w+|headers?|plot|results?|tblname|label|data|source|srcname|resname|orgtbl)"
+    r"(?:\[.*\])?:",
+    re.I,
+)
+_FORMULA = re.compile(r"\s*#\+tblfm:", re.I)
 _FOOTNOTE = re.compile(r"\[fn:([\w-]+)\]\s*(.*)$")
 _RULE = re.compile(r"\s*-{5,}\s*$")
 _LATEX_ENV = re.compile(r"\s*\\begin\{([\w*]+)\}")
@@ -123,7 +130,7 @@ class _Reader:
 
     def blocks(self, at, end, base=0):
         """Parse lines ``at`` to ``end``.  `base` is the indentation to ignore."""
-        out, para, para_at = [], [], at
+        out, para, para_at, begin = [], [], at, at
         attrs = {}
         lines = self.lines
 
@@ -209,6 +216,7 @@ class _Reader:
                     at += 1
                 table = self.table(lines[start:at])
                 if table:
+                    table.source = self.table_source(begin, start, at, end)
                     add(table, start)
                 continue
             elif first == "-" and _RULE.match(line):
@@ -322,6 +330,16 @@ class _Reader:
             elif part:
                 out += self.inline(" " + part.strip() + "  ")
         return out
+
+    def table_source(self, begin, start, stop, end):
+        """The lines of a table and the keywords that belong to it."""
+        import textwrap
+
+        while start > begin and _AFFILIATED.match(self.lines[start - 1]):
+            start -= 1
+        while stop < end and _FORMULA.match(self.lines[stop]):
+            stop += 1
+        return textwrap.dedent("\n".join(self.lines[start:stop]))
 
     def table(self, lines):
         rows, head, aligns = [], [], []
@@ -442,7 +460,7 @@ class _Reader:
             if not label:
                 self.footnotes += 1
                 label = str(self.footnotes)
-            out = [Run(f"[{label}]", (*roles, "footnote"))]
+            out = [Run(f"[{label}]", (*roles, "footnote"), "" if m["fndef"] else None)]
             if m["fndef"]:
                 out += [Run(" (", roles), *self.inline(m["fndef"], roles), Run(")", roles)]
             return out

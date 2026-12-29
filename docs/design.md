@@ -60,6 +60,14 @@ At start `term.py` asks for the colors, cell size and supported protocols in one
 round trip, and other work goes on until the answer arrives. A frame is compared with
 the one before, and only rows and image placements that differ are sent.
 
+The mouse is reported to us except with Shift held. A selection is two characters of
+the view, by line and offset, where negative offsets are in the prefix. Where it begins
+decides what it may cover: `DocView.region` gives a source block, a section such as a quote,
+or no limit. `CodePlace` ties each line of a source block to its row of source, so that
+copied code comes from the source and not from the screen. Buttons are in the `suffix` of
+a line, which is never part of a selection. They exist only while `Context.mouse` is set.
+`link_footnotes` in `doc.py` ties footnotes to their markers for all parsers.
+
 ## Cache
 
 `cache.py` keeps small results in sqlite3 and images and PDFs as files, both under a
