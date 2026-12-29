@@ -23,8 +23,10 @@ CodePlace = namedtuple("CodePlace", "rows row start")
 
 
 # A button copies `text`, or else the block that it is in without the first
-# `skip` lines from the one with the button.
-Button = namedtuple("Button", "text skip", defaults=(None, 0))
+# `skip` lines from the one with the button.  If `skip` is None there is no such
+# block.  A button with `load` copies the (MIME type, bytes) that it returns,
+# perhaps slowly.
+Button = namedtuple("Button", "text skip load", defaults=(None, 0, None))
 
 
 class Line:

@@ -28,6 +28,10 @@ images count too. An image is known by the extension of its URL, such as `.png`.
   needed. **⧉ src** copies the table's lines from the markdown or org file. For org these include
   column widths and alignments, `#+name`, `#+caption`, `#+attr_...` and `#+TBLFM` lines.
   Other formats and pipelines, such as those using pandoc, have no `src`.
+- Click **⧉ png**, **⧉ jpg** and such above an image to copy the data of its file.
+- Diagrams have a button named by their language, such as **⧉ dot**, that copies the source, and
+  **⧉ png** and **⧉ svg** that copy the drawing. These have the colors that the diagram program
+  chooses, on white, and not those of the terminal. Display math has the same with **⧉ latex**.
 - Click a footnote marker to go to the footnote, and `↩` there to go back to a marker. `''` also
   returns to where you were.
 - Drag inside a source block to select part of it. The selection stays within the block
@@ -43,6 +47,9 @@ images count too. An image is known by the extension of its URL, such as `.png`.
 Text is copied when the button is released, to both the X11 primary selection and the
 clipboard. To choose one, set `mouse.copy_to` to `primary` or `clipboard`. The terminal must
 accept OSC 52, as kitty does; this also works over SSH. xterm needs `allowWindowOps`.
+Images need a terminal with
+[OSC 5522](https://sw.kovidgoyal.net/kitty/clipboard/), such as kitty 0.44.1 or newer. Elsewhere
+their buttons are not shown.
 `mouse.enabled = false` leaves the mouse to the terminal, and removes the buttons.
 
 ## Search

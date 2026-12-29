@@ -15,20 +15,25 @@ import time
 
 import pyte
 
-REPLY = b"\x1b[6;20;10t\x1b]10;rgb:dddd/dddd/dddd\x1b\\\x1b]11;rgb:1111/1111/1111\x1b\\"
+REPLY = b"\x1b[?5522;2$y\x1b[6;20;10t\x1b]10;rgb:dddd/dddd/dddd\x1b\\\x1b]11;rgb:1111/1111/1111\x1b\\"
 _STRIP = re.compile(
-    rb"\x1b_G([^\x1b]*)\x1b\\|\x1b\]66;([^;]*);([^\x07]*)\x07|\x1b\]8;[^\x1b]*\x1b\\|\x1b\[[<>=][\d;]*u|\x1b\]52;([pc]);([^\x1b]*)\x1b\\|\x1b\[\?2026[hl]|\x1b\[2J"
+    rb"\x1b_G([^\x1b]*)\x1b\\|\x1b\]66;([^;]*);([^\x07]*)\x07|\x1b\]8;[^\x1b]*\x1b\\|\x1b\[[<>=][\d;]*u|\x1b\]52;([pc]);([^\x1b]*)\x1b\\|\x1b\]5522;([^;\x1b]*);?([^\x1b]*)\x1b\\|\x1b\[\?5522\$p|\x1b\[\?2026[hl]|\x1b\[2J"
 )
+
+_PARTIAL = re.compile(rb"\x1b(?:[\]_][^\x07\x1b]*\x1b?|\[[\d;?$]*)?\Z")
 
 
 class Pager:
     def __init__(self, *args, stdin=None, cols=60, rows=12, graphics=False, text_size=False, cwd=None, env=None):
         self.cols, self.rows = cols, rows
+        self.copy_status = b"DONE"
         self.graphics = []  # graphics commands received
         self.images = {}  # image number to the places where it shows
         self.errors = []  # uses of images that the terminal does not have
         self.sized = []  # (metadata, text) received by the text sizing protocol
         self.copied = {}  # selection, p or c, to the text put there
+        self.data = {}  # the same for data, as (MIME type, bytes)
+        self.data_to = self.held = None
         self.raw = b""
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
@@ -63,8 +68,10 @@ class Pager:
             if not data:
                 return False
             self.raw += data
-            if data.endswith(b"\x1b"):
-                data += os.read(self.fd, 65536)
+            data = (self.held or b"") + data
+            partial = _PARTIAL.search(data)
+            self.held = data[partial.start() :] if partial else None
+            data = data[: partial.start()] if partial else data
             if b"\x1b[c" in data:
                 graphics, text_size = self.answer
                 reply = REPLY + (b"\x1b_Gi=31;OK\x1b\\" if graphics else b"")
@@ -81,10 +88,25 @@ class Pager:
             self.sized.append((m[2].decode(), m[3].decode()))
         elif m[4] is not None:
             self.copied[m[4].decode()] = base64.b64decode(m[5]).decode()
+        elif m[6] is not None:
+            self.data_command(dict(x.split("=", 1) for x in m[6].decode().split(":")), m[7])
         elif m[0] == b"\x1b[2J":
             self.images.clear()  # as kitty does
             return m[0]
         return b""
+
+    def data_command(self, args, payload):
+        """Take a packet of OSC 5522, answering at the end."""
+        if args["type"] == "write":
+            self.data_to = "p" if args.get("loc") == "primary" else "c"
+            self.data[self.data_to] = None, b""
+        elif args["type"] == "wdata" and "mime" in args:
+            mime = base64.b64decode(args["mime"]).decode()
+            self.data[self.data_to] = mime, self.data[self.data_to][1] + payload
+        elif args["type"] == "wdata":
+            mime, payload = self.data[self.data_to]
+            self.data[self.data_to] = mime, base64.b64decode(payload, validate=True)
+            os.write(self.fd, b"\x1b]5522;type=write:status=" + self.copy_status + b"\x1b\\")
 
     def image_command(self, args):
         """Keep the images that kitty would."""

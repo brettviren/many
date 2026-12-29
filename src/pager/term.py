@@ -25,6 +25,7 @@ class Caps:
         self.graphics = False
         self.file_transfer = False  # it can read image files itself
         self.text_size = False
+        self.clipboard = False  # it takes data of any type, by OSC 5522
         self.background = None
         self.foreground = None
         self.cell = (10, 20)
@@ -121,7 +122,7 @@ class Terminal:
             name = base64.b64encode(os.fsencode(probe_file)).decode()
             parts.append(f"\x1b_Gi=32,s=1,v=1,a=q,t=f,f=24;{name}\x1b\\")
         # Where text sizing works this writes a space that is two cells wide.
-        parts.append("\x1b7\r\x1b[6n\x1b]66;w=2; \x07\x1b[6n\r\x1b[K\x1b8")
+        parts.append("\x1b7\r\x1b[6n\x1b]66;w=2; \x07\x1b[6n\x1b[?5522$p\r\x1b[K\x1b8")
         parts.append("\x1b[c")  # every terminal answers this
         self.asked = time.monotonic()
         self.write("".join(parts))
@@ -192,6 +193,8 @@ def _read_answers(data, caps):
                 caps.graphics = True
             if "i=32" in text and ";OK" in text:
                 caps.file_transfer = True
+        elif text.endswith("$y"):
+            caps.clipboard = text[8:-2] in ("1", "2", "3")
         elif text.endswith("t"):
             _, h, w = (text[2:-1].split(";") + ["0", "0"])[:3]
             if int(h) and int(w):
@@ -201,7 +204,7 @@ def _read_answers(data, caps):
         return b""
 
     rest = re.sub(
-        rb"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b_G[^\x1b]*\x1b\\|\x1b\[6;\d+;\d+t|\x1b\[\d+;\d+R|\x1b\[\?[\d;]*c",
+        rb"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b_G[^\x1b]*\x1b\\|\x1b\[6;\d+;\d+t|\x1b\[\d+;\d+R|\x1b\[\?5522;\d+\$y|\x1b\[\?[\d;]*c",
         take,
         data,
     )
@@ -226,11 +229,15 @@ def _partial(data):
 # 65 for the wheel.  `action` is "press", "drag" or "release".
 Mouse = namedtuple("Mouse", "button action col row")
 
+# The outcome of `copy_data`, such as DONE or EPERM.
+CopyReply = namedtuple("CopyReply", "status")
+
 _KEY = re.compile(
     r"\x1b\[<(?P<button>\d+);(?P<col>\d+);(?P<row>\d+)(?P<up>[Mm])"
     r"|\x1b\[M[\s\S]{3}"  # the old mouse encoding, of terminals that lack the other
     r"|\x1b\[(?P<args>[\d;:<=>?]*)(?P<csi>[A-Za-z~])"
     r"|\x1bO(?P<ss3>[A-Za-z])"
+    r"|\x1b\]5522;[^\x07\x1b]*?status=(?P<status>\w+)[^\x07\x1b]*(?:\x07|\x1b\\)"
     r"|\x1b(?:[\]_P][^\x07\x1b]*)(?:\x07|\x1b\\)"
     r"|(?P<char>[\s\S])"
 )
@@ -280,7 +287,7 @@ def _with_mods(name, bits, special):
 def decode_keys(data):
     """Turn terminal input into Emacs-style key names such as C-x and <up>.
 
-    Mouse events are among them as `Mouse` objects.
+    Mouse events are among them as `Mouse` objects, and `CopyReply` ones.
     """
     text = data.decode("utf-8", "replace")
     keys = []
@@ -294,6 +301,9 @@ def decode_keys(data):
         at = m.end()
         if m["char"]:
             keys.append(_control(m["char"]))
+            continue
+        if m["status"]:
+            keys.append(CopyReply(m["status"]))
             continue
         if m["button"]:
             bits = int(m["button"])
@@ -420,8 +430,28 @@ def character_at(spans, col, scale=None):
 def copy_text(text, where):
     """Set the primary selection, the clipboard or both, by OSC 52."""
     data = base64.b64encode(text.encode("utf-8", "replace")).decode()
-    places = {"primary": "p", "clipboard": "c"}.get(where, "pc")
-    return "".join(f"\x1b]52;{place};{data}{ST}" for place in places)
+    return "".join(f"\x1b]52;{place};{data}{ST}" for place in _PLACES[where])
+
+
+_PLACES = {"primary": "p", "clipboard": "c", "both": "pc"}
+
+
+def copy_data(mime, data, where):
+    """As `copy_text`, for data of any type and by kitty's OSC 5522."""
+
+    def b64(data):
+        return base64.b64encode(data).decode()
+
+    kind = b64(mime.encode())
+    # Up to 4096 bytes each, and a multiple of 3 so that only the last is padded.
+    parts = [b64(data[at : at + 4095]) for at in range(0, len(data), 4095)]
+    body = [f"\x1b]5522;type=wdata:mime={kind};{part}{ST}" for part in parts]
+    if mime == "image/svg+xml":
+        # Its source is text, which is what an editor can paste.
+        body.append(f"\x1b]5522;type=walias:mime={kind};{b64(b'text/plain')}{ST}")
+    body.append(f"\x1b]5522;type=wdata{ST}")
+    starts = {"p": "type=write:loc=primary", "c": "type=write"}
+    return "".join(f"\x1b]5522;{starts[place]}{ST}" + "".join(body) for place in _PLACES[where])
 
 
 def transmit_image(ident, path, by_file):

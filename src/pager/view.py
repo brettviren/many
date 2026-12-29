@@ -265,6 +265,8 @@ class DocView:
 
     def button_region(self, i, button):
         """The lines that a button on line `i` selects."""
+        if button.skip is None:
+            return range(0)
         table = self.lines[i].table
         found = self.region(i) if table is None else self._around(i, lambda x: x.table is table)
         return range(max(found.start, i + button.skip), found.stop)

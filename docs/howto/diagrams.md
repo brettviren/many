@@ -6,6 +6,8 @@ Files such as `graph.dot` are too.
 - `t` cycles all diagrams between image, code and both.
 - `T` does so for the first diagram on the screen.
 
+Buttons above a diagram copy its source, or the drawing as PNG or SVG. See [Mouse](navigate.md#mouse).
+
 Each needs its program: `dot`, `mmdr`, `plantuml` or LaTeX. If yours has another name
 or needs options, set the command:
 

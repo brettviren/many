@@ -10,6 +10,21 @@ from .errors import PagerError, ToolError
 _UNITS = {"": 1.0, "px": 1.0, "pt": 96 / 72, "in": 96.0, "cm": 96 / 2.54, "mm": 96 / 25.4, "pc": 16.0}
 
 
+# Names of formats, as `probe` gives them, that differ from the usual ones.
+_NAMES = {"jpeg": "jpg", "mpo": "jpg"}
+_MIMES = {"jpg": "image/jpeg", "svg": "image/svg+xml", "pdf": "application/pdf", "ico": "image/x-icon"}
+
+
+def name_of(fmt):
+    return _NAMES.get(fmt, fmt)
+
+
+def read_image(path, name):
+    """The ``(MIME type, bytes)`` of an image file, given the name of its format."""
+    with open(path, "rb") as fp:
+        return _MIMES.get(name, f"image/{name}"), fp.read()
+
+
 class ImageRef:
     """An image placed in the view, occupying `cols` by `rows` cells.
 
@@ -209,6 +224,16 @@ def _raster(path, width, out):
             im.save(out, "PNG", compress_level=1)
     except (OSError, ValueError, Image.DecompressionBombError) as err:
         raise PagerError(f"{os.path.basename(path)}: {err}") from None
+
+
+def flatten(source, out):
+    """Copy a PNG, putting white behind anything transparent."""
+    from PIL import Image
+
+    with Image.open(source) as im:
+        im = im.convert("RGBA")
+        ground = Image.new("RGBA", im.size, "white")
+        Image.alpha_composite(ground, im).convert("RGB").save(out, "PNG")
 
 
 def _invert(path):

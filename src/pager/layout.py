@@ -2,10 +2,11 @@
 
 import os
 import re
+from functools import partial
 
 from .doc import Heading, Image, Para, Run, plain
 from .errors import PagerError
-from .images import ImageRef, probe, smart_size, to_png
+from .images import ImageRef, name_of, probe, read_image, smart_size, to_png
 from .lines import Button, CodePlace, Line, Span, blank, parse_scale, scaled_width, spans_width
 from .remote import image_urls
 from .style import PLAIN
@@ -214,8 +215,17 @@ class _Layout:
         line.buttons = buttons
         return line
 
-    def button_line(self, width, buttons):
-        line = self.add_buttons(Line(), width, buttons)
+    def button_line(self, width, room, buttons):
+        """A line for buttons above something, within `room` cells.
+
+        `buttons` maps their names to actions.
+        """
+        texts = [f"⧉ {name}" for name in buttons]
+        if sum(len(t) + 1 for t in texts) - 1 > room:
+            texts = list(buttons)
+        while len(texts) > 1 and sum(len(t) + 1 for t in texts) - 1 > room:
+            texts.pop()
+        line = self.add_buttons(Line(), width, dict(zip(texts, buttons.values(), strict=False)))
         line.frame = True
         return line
 
@@ -277,7 +287,7 @@ class _Layout:
         else:
             lines += self.wrap(title, width - 2) if title else []
             if self.ctx.mouse:
-                lines.insert(0, self.button_line(width - 2, {COPY_BUTTON: Button(skip=len(lines) + 1)}))
+                lines.insert(0, self.button_line(width - 2, width - 2, {"copy": Button(skip=len(lines) + 1)}))
         lines += self.nested(block.blocks, width - 2, depth)
         if block.kind == "quote":
             text = self.style("quote")
@@ -394,9 +404,7 @@ class _Layout:
             buttons = {"csv": Button(clean(block.csv()))}
             if block.source:
                 buttons["src"] = Button(clean(block.source))
-            if sum(len(x) + 3 for x in buttons) - 1 <= width:
-                buttons = {f"⧉ {name}": action for name, action in buttons.items()}
-            out.insert(0, self.button_line(sum(sizes) + 3 * columns + 1, buttons))
+            out.insert(0, self.button_line(sum(sizes) + 3 * columns + 1, width, buttons))
         whole = object()
         for line in out:
             line.table = whole
@@ -425,7 +433,13 @@ class _Layout:
         if job.path:
             try:
                 lines = self.picture(
-                    job.path, width, block.lang, screen_fraction=1.0, small=0, scale=1.3 if engine == "math" else 1
+                    job.path,
+                    width,
+                    block.lang,
+                    screen_fraction=1.0,
+                    small=0,
+                    scale=1.3 if engine == "math" else 1,
+                    buttons=self.diagram_buttons(block.text, engine),
                 )
             except (PagerError, OSError) as err:
                 job.error = str(err)
@@ -437,6 +451,27 @@ class _Layout:
         if job.error:
             lines += self.wrap([Span(clean(f"⚠ {job.error}"), self.style("error"))], width)
         return lines
+
+    def diagram_buttons(self, text, engine):
+        """Buttons for the source of a diagram and for the drawing."""
+        from .diagrams import export
+
+        if not self.ctx.mouse:
+            return {}
+        ctx = self.ctx
+        buttons = {"latex" if engine == "math" else engine: Button(clean(text), None)}
+        if ctx.caps.clipboard:
+            for fmt in ("png", "svg"):
+                load = partial(lambda fmt: read_image(export(ctx, text, engine, fmt), fmt), fmt)
+                buttons[fmt] = Button(skip=None, load=load)
+        return buttons
+
+    def image_buttons(self, path):
+        """A button for the data of an image file."""
+        if not self.ctx.mouse or not self.ctx.caps.clipboard:
+            return {}
+        name = name_of(probe(path)[2])
+        return {name: Button(skip=None, load=partial(read_image, path, name))} if name else {}
 
     def code(self, block, width, note=""):
         from .ansi import parse_line
@@ -516,8 +551,22 @@ class _Layout:
             lines += self.wrap(self.spans(caption, self.style("caption")), width)
         return lines
 
-    def picture(self, path, width, label, page=None, size=None, role=None, screen_fraction=None, small=None, scale=1):
+    def picture(
+        self,
+        path,
+        width,
+        label,
+        page=None,
+        size=None,
+        role=None,
+        screen_fraction=None,
+        small=None,
+        scale=1,
+        buttons=None,
+    ):
         ctx, cfg = self.ctx, self.cfg
+        if buttons is None:
+            buttons = {} if page else self.image_buttons(path)
         w, h = size or probe(path)[:2]
         cell = ctx.cell
         screen = (ctx.cols * cell[0], ctx.rows * cell[1])
@@ -534,6 +583,8 @@ class _Layout:
                 tall = max(1, ctx.rows - 1)
             else:
                 tall = max(2, int(ctx.rows * (screen_fraction or cfg["image.max_height"])))
+            if buttons:  # they should be on the screen with the image
+                tall = max(2, min(tall, ctx.rows - 2))
             w, h = w * scale * ctx.zoom, h * scale * ctx.zoom
             if ctx.zoom != 1:
                 tall = max(tall, int(tall * ctx.zoom))
@@ -549,7 +600,9 @@ class _Layout:
             return to_png(cache, path, target, invert, page, resolution)
 
         key = (path, _mtime(path), page, target, invert)
-        return [Line([], image=ImageRef(key, cols, rows, load, label or ""))]
+        line = Line([], image=ImageRef(key, cols, rows, load, label or ""))
+        room = self.wide if role == "whole" else width
+        return [self.button_line(cols, room, buttons), line] if buttons else [line]
 
 
 def _mtime(path):

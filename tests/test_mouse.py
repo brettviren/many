@@ -1,6 +1,11 @@
 """Tests of selecting, copying and scrolling with the mouse."""
 
+import io
+import os
+import shutil
+
 import pytest
+from PIL import Image
 
 CODE = "def f(x):\n    if x:\n        return 1\n\n    return 2"
 WHOLE = {"p": CODE, "c": CODE}
@@ -176,3 +181,62 @@ def test_footnote_links(pager, tmp_path):
     # The place left behind is marked, as after a search.
     p.press("'", "'").wait("The note.")
     assert b"]8;;#" not in p.raw
+
+
+@pytest.mark.parametrize("suffix, mime", [("png", "image/png"), ("jpg", "image/jpeg"), ("gif", "image/gif")])
+def test_image_button_copies_the_file(pager, tmp_path, suffix, mime):
+    # Noise makes a file that takes many packets.
+    Image.frombytes("RGB", (64, 64), os.urandom(64 * 64 * 3)).save(tmp_path / f"i.{suffix}")
+    (tmp_path / "a.md").write_text(f"![i](i.{suffix})\n\nend\n")
+    p = pager("a.md", graphics=True, rows=30).wait(f"\u29c9 {suffix}")
+    p.mouse(("M", 0, *p.cell(f"\u29c9 {suffix}"))).wait(f"Copied {mime}")
+    data = (tmp_path / f"i.{suffix}").read_bytes()
+    assert p.data == {"p": (mime, data), "c": (mime, data)}
+    # An image file that is viewed itself fits the screen along with its button.
+    q = pager(f"i.{suffix}", graphics=True, rows=30).wait(f"\u29c9 {suffix}")
+    assert "ALL" in q.status
+
+
+def test_refused_copy_is_reported(pager, tmp_path):
+    Image.new("RGB", (9, 9)).save(tmp_path / "i.png")
+    p = pager("i.png", graphics=True).wait("\u29c9 png")
+    p.copy_status = b"EPERM"
+    p.mouse(("M", 0, *p.cell("\u29c9 png"))).wait("not allowed")
+
+
+@pytest.mark.parametrize(
+    "lang, program, text",
+    [
+        ("dot", "dot", "graph { a -- b }"),
+        ("mermaid", "mmdr", "flowchart LR\n  a --> b"),
+        ("plantuml", "plantuml", "A -> B: hi"),
+        ("math", "pdflatex", "x^2"),
+    ],
+)
+def test_diagram_buttons(pager, tmp_path, lang, program, text):
+    if not shutil.which(program) or not shutil.which("rsvg-convert"):
+        pytest.skip(f"needs {program} and rsvg-convert")
+    (tmp_path / "a.md").write_text(f"```{lang}\n{text}\n```\n\nend\n")
+    name = "latex" if lang == "math" else lang
+    p = pager("a.md", graphics=True, rows=40).wait(f"\u29c9 {name} \u29c9 png \u29c9 svg", 30)
+    p.mouse(("M", 0, *p.cell(f"\u29c9 {name}"))).wait("Copied")
+    assert p.copied["c"] == text and not p.data
+    p.mouse(("M", 0, *p.cell("\u29c9 svg"))).wait("Copied image/svg", 30)
+    mime, data = p.data["c"]
+    assert mime == "image/svg+xml" and b"<svg" in data
+    p.mouse(("M", 0, *p.cell("\u29c9 png"))).wait("Copied image/png", 30)
+    im = Image.open(io.BytesIO(p.data["p"][1]))
+    # Dark on white, whatever the terminal's colors are.
+    assert im.format == "PNG" and im.mode == "RGB" and im.getpixel((0, 0)) == (255, 255, 255)
+    assert im.convert("L").getextrema()[0] < 130
+
+
+def test_no_image_buttons_without_terminal_support(ctx, tmp_path):
+    from pager.layout import layout
+    from pager.parse import markdown
+
+    Image.new("RGB", (9, 9)).save(tmp_path / "i.png")
+    ctx.mouse = ctx.caps.graphics = True
+    assert not any(x.buttons for x in layout(markdown.parse("![i](i.png)\n", tmp_path), ctx).lines)
+    ctx.caps.clipboard = True
+    assert any(x.buttons for x in layout(markdown.parse("![i](i.png)\n", tmp_path), ctx).lines)

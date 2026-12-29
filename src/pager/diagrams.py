@@ -21,16 +21,44 @@ def engine_of(cfg, lang):
     return engine
 
 
-def render(ctx, text, engine):
-    """Draw a diagram and return the path of an SVG or PNG file."""
+def export(ctx, text, engine, fmt):
+    """Draw a diagram for use elsewhere, as "svg" or "png", and return the path.
+
+    It has the colors that its program chooses, on white, and not our theme's.
+    """
+    from . import images
+    from .cache import digest
+
+    if fmt == "svg":
+        return render(ctx, text, engine, "svg", plain=True)
+    # Go by SVG, as the view does, unless the user has reason not to.
+    path = render(ctx, text, engine, plain=True)
+    with open(path, "rb") as fp:
+        key = digest("export", fp.read())
+
+    def make(out):
+        source = path
+        if path.endswith(".svg"):
+            width = images.probe(path)[0] * (4 if engine == "math" else 2)
+            source = images.to_png(ctx.cache, path, min(round(width), 8000))
+        images.flatten(source, out)
+
+    return ctx.cache.file(key, ".png", make)
+
+
+def render(ctx, text, engine, fmt=None, plain=False):
+    """Draw a diagram and return the path of an SVG or PNG file.
+
+    A `plain` one does not follow the colors of the theme and terminal.
+    """
     from .cache import digest
 
     cfg = ctx.cfg
-    dark = ctx.theme.variant == "dark"
-    ink = ctx.foreground
-    fmt = cfg["diagram.format"]
+    dark = ctx.theme.variant == "dark" and not plain
+    ink = None if plain else ctx.foreground
+    fmt = fmt or cfg["diagram.format"]
     command = [] if engine == "math" else cfg[f"diagram.{engine}"]
-    colors = mermaid_colors(ctx.theme, ink) if engine == "mermaid" else ""
+    colors = mermaid_colors(ctx.theme, ink) if engine == "mermaid" and not plain else ""
     key = digest("diagram", engine, command, fmt, dark, ink, colors, cfg["typeset.pdf_engine"], text)
     make = globals()["_" + engine]
     suffix = ".svg" if fmt == "svg" or engine == "math" else ".png"
@@ -42,8 +70,10 @@ def _dot(ctx, text, command, out, fmt, dark, ink, timeout):
     from .tools import run
 
     # Defaults that colours set in the source override.
-    style = ["-Gbgcolor=transparent"]
-    style += [f"-{part}{name}={ink}" for part in "GNE" for name in ("color", "fontcolor")]
+    style = []
+    if ink:
+        style = ["-Gbgcolor=transparent"]
+        style += [f"-{part}{name}={ink}" for part in "GNE" for name in ("color", "fontcolor")]
     style += [f"-{part}fontname=sans-serif" for part in "GNE"]
     run([*command, f"-T{fmt}", *style, "-o", out], text.encode(), timeout, cwd=ctx.folder)
 
@@ -89,7 +119,11 @@ def _mermaid(ctx, text, command, out, fmt, dark, ink, timeout):
     if os.path.basename(command[-1]) != "mmdr":
         # The JavaScript program, or one that takes the same options.
         scale = ["-s", "2"] if fmt == "png" else []
-        run([*command, "-q", "-i", "-", "-o", out, "-t", theme, "-b", "transparent", *scale], text.encode(), timeout)
+        ground = "transparent" if ink else "white"
+        run([*command, "-q", "-i", "-", "-o", out, "-t", theme, "-b", ground, *scale], text.encode(), timeout)
+        return
+    if not ink:
+        run([*command, "-i", "-", "-o", out, "-e", fmt, "-t", theme], text.encode(), timeout)
         return
     config = out + ".json"
     try:
@@ -106,7 +140,8 @@ def _plantuml(ctx, text, command, out, fmt, dark, ink, timeout):
 
     if "@start" not in text:
         text = f"@startuml\n{text}\n@enduml\n"
-    text = re.sub(r"(?m)^(\s*@startuml.*)$", r"\1\nskinparam backgroundColor transparent", text)
+    if ink:
+        text = re.sub(r"(?m)^(\s*@startuml.*)$", r"\1\nskinparam backgroundColor transparent", text)
     # Without a profile PlantUML lets a diagram read files and fetch URLs.
     profile = os.environ.get("PLANTUML_SECURITY_PROFILE", "SANDBOX")
     args = ["-pipe", f"-t{fmt}", "-charset", "UTF-8", *(["-darkmode"] if dark else [])]
@@ -150,7 +185,7 @@ def _math(ctx, text, command, out, fmt, dark, ink, timeout):
     engine = ctx.cfg["typeset.pdf_engine"]
     with tempfile.TemporaryDirectory(prefix="pager-math-") as temp:
         with open(os.path.join(temp, "m.tex"), "w") as fp:
-            fp.write(_MATH % (ink.lstrip("#").upper(), math_body(text)))
+            fp.write(_MATH % ((ink or "#000000").lstrip("#").upper(), math_body(text)))
         command = [engine, "-no-shell-escape", "-interaction=batchmode", "-halt-on-error", "m.tex"]
         try:
             run(command, timeout=timeout, cwd=temp)

@@ -984,15 +984,33 @@ class Viewer:
             return 1
         return 0
 
-    def copy_selection(self, text=None):
-        """Copy the selected text, or another one that stands for it."""
-        text = text or self.view.selected_text(*self.selection.bounds(), self.selection.free)
+    def copy_selection(self):
+        text = self.view.selected_text(*self.selection.bounds(), self.selection.free)
         if not text or self.selection.free and not text.strip():
             return
+        self.copy(text)
+
+    def copy(self, text):
         self.term.write(T.copy_text(text, self.cfg["mouse.copy_to"]))
         lines = text.count("\n") + 1
         count, unit = (lines, "line") if lines > 1 else (len(text), "character")
         self.say(f"Copied {count} {unit}{'s' if count > 1 else ''}")
+
+    def copy_image(self, result, error):
+        """Copy the image that a button has loaded."""
+        if error:
+            return self.say(error, True)
+        mime, data = result
+        self.term.write(T.copy_data(mime, data, self.cfg["mouse.copy_to"]))
+        size = f"{len(data) / 1000:.0f} kB" if len(data) >= 10_000 else f"{len(data)} bytes"
+        return self.say(f"Copied {mime}, {size}")
+
+    def copy_failed(self, status):
+        """Tell why the terminal did not take an image."""
+        if status == "ENOSYS" and self.cfg["mouse.copy_to"] == "both":
+            return  # there is no primary selection here, but there is a clipboard
+        why = {"EPERM": "it is not allowed", "EFBIG": "the image is too large", "EBUSY": "the clipboard is busy"}
+        self.say(f"The terminal did not copy: {why.get(status, status)}", True)
 
     def line_at(self, row):
         """The line on a screen row and the row within it."""
@@ -1015,12 +1033,17 @@ class Viewer:
 
     def press_button(self, i, button):
         """Select and copy what a button stands for."""
+        if button.load:
+            self.say("Preparing the image…")
+            return self.submit(button.load, "copy", self.copy_image)
         region = self.view.button_region(i, button)
+        if button.text and not region:
+            return self.copy(button.text)
         if not region:
             return self.say("Nothing to copy")
         size = len(self.view.line(region[-1]).shown)
         self.highlight((region[0], self.view.first(region[0], False), 0), (region[-1], size, size))
-        return self.copy_selection(button.text)
+        return self.copy(button.text) if button.text else self.copy_selection()
 
     def highlight(self, start, end):
         """Show a selection that the mouse does not change."""
@@ -1147,6 +1170,8 @@ class Viewer:
             self.draw()
         if self.keys:
             key = self.keys.popleft()
+            if isinstance(key, T.CopyReply):
+                return None if key.status == "DONE" else self.copy_failed(key.status)
             return self.mouse(key) if isinstance(key, T.Mouse) else self.key(key)
         store = getattr(self.view, "store", None)
         fds = [self.term.fd_in, self.wake_r]
