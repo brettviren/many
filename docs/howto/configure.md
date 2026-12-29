@@ -25,7 +25,11 @@ many --set theme.variant=light file.md   # for one run
 
 ## Themes
 
-`many config themes` lists them, and `M-t` tries them in turn. Your own go in
+`many config themes` lists them, and `M-t` tries them in turn. This is `gruvbox` in a light terminal:
+
+![An org file in the light gruvbox theme](../screenshots/light.png)
+
+Your own go in
 `~/.config/many/themes/NAME.toml`:
 
 ```toml

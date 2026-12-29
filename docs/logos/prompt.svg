@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>many: the colon prompt of less, three times</title>
+  <rect x="6" y="16" width="116" height="96" rx="10" fill="#12332b"/>
+  <path fill="#35a37a" d="M16 16h96a10 10 0 0 1 10 10v2H6v-2a10 10 0 0 1 10-10z"/>
+  <g fill="#bfe3c9"><circle cx="28" cy="50" r="7"/><circle cx="28" cy="80" r="7"/><circle cx="50" cy="50" r="7"/><circle cx="50" cy="80" r="7"/><circle cx="72" cy="50" r="7"/><circle cx="72" cy="80" r="7"/></g>
+  <rect x="88" y="42" width="20" height="46" fill="#e4512f"/>
+</svg>

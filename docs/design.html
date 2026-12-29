@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="scripts/docs.py">
+<title>Design · many</title>
+<meta name="description" content="A less-like terminal pager that renders documents, code, images and diagrams beautifully in kitty">
+<link rel="icon" type="image/svg+xml" href="./logo.svg">
+<link rel="stylesheet" href="./style/site.css">
+</head>
+<body class="page">
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<a class="brand" href="./index.html"><img src="./logo.svg" alt="" width="36" height="36">many</a>
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="index.html">docs</a> / <b>Design</b></nav>
+<a class="repo" href="https://github.com/brettviren/many">Repository</a>
+</header>
+<details class="tree" open>
+<summary>Contents</summary>
+<nav aria-label="Contents">
+<ul><li><a href="README.html">README</a></li><li><a href="howto/index.html">How-to guides</a><ul><li><a href="howto/navigate.html">Move and search</a></li><li><a href="howto/diagrams.html">View diagrams</a></li><li><a href="howto/typeset.html">View typeset pages</a></li><li><a href="howto/watch.html">Follow a file as it changes</a></li><li><a href="howto/highlight.html">Choose a syntax highlighter</a></li><li><a href="howto/shell.html">Use with the shell and other programs</a></li><li><a href="howto/configure.html">Configure</a></li></ul></li><li><a href="design.html" aria-current="page">Design</a><ul class="parts"><li><a href="#flow">Flow</a></li><li><a href="#pipelines-and-stages">Pipelines and stages</a></li><li><a href="#content">Content</a></li><li><a href="#highlighting-and-themes">Highlighting and themes</a></li><li><a href="#work-in-the-background">Work in the background</a></li><li><a href="#terminal">Terminal</a></li><li><a href="#cache">Cache</a></li><li><a href="#emacs">Emacs</a></li><li><a href="#untrusted-content">Untrusted content</a></li><li><a href="#startup-time">Startup time</a></li><li><a href="#documentation">Documentation</a></li></ul></li></ul>
+</nav>
+</details>
+<main id="text">
+<h1 id="design">Design</h1>
+<h2 id="flow">Flow</h2>
+<div class="diagram"><svg width="823pt" height="98pt"
+ viewBox="0.00 0.00 823.00 98.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 94)">
+<g id="node1" class="node">
+<title>source</title>
+<polygon fill="none" stroke="black" points="62,-63 0,-63 0,-27 62,-27 62,-63"/>
+<text text-anchor="middle" x="31" y="-41.9" font-family="monospace" font-size="12.00">source</text>
+</g>
+<g id="node2" class="node">
+<title>detect</title>
+<polygon fill="none" stroke="black" points="160,-63 98,-63 98,-27 160,-27 160,-63"/>
+<text text-anchor="middle" x="129" y="-41.9" font-family="monospace" font-size="12.00">detect</text>
+</g>
+<g id="edge1" class="edge">
+<title>source&#45;&gt;detect</title>
+<path fill="none" stroke="black" d="M62.11,-45C70.24,-45 79.17,-45 87.76,-45"/>
+<polygon fill="black" stroke="black" points="88,-48.5 98,-45 88,-41.5 88,-48.5"/>
+</g>
+<g id="node3" class="node">
+<title>pipeline</title>
+<polygon fill="none" stroke="black" points="273,-63 196,-63 196,-27 273,-27 273,-63"/>
+<text text-anchor="middle" x="234.5" y="-41.9" font-family="monospace" font-size="12.00">pipeline</text>
+</g>
+<g id="edge2" class="edge">
+<title>detect&#45;&gt;pipeline</title>
+<path fill="none" stroke="black" d="M160.21,-45C168.19,-45 177,-45 185.66,-45"/>
+<polygon fill="black" stroke="black" points="185.7,-48.5 195.7,-45 185.7,-41.5 185.7,-48.5"/>
+</g>
+<g id="node4" class="node">
+<title>Document</title>
+<polygon fill="none" stroke="black" points="386,-88 309,-88 309,-52 386,-52 386,-88"/>
+<text text-anchor="middle" x="347.5" y="-66.9" font-family="monospace" font-size="12.00">Document</text>
+</g>
+<g id="edge3" class="edge">
+<title>pipeline&#45;&gt;Document</title>
+<path fill="none" stroke="black" d="M273.08,-53.46C281.4,-55.34 290.32,-57.35 298.97,-59.3"/>
+<polygon fill="black" stroke="black" points="298.43,-62.76 308.96,-61.54 299.97,-55.93 298.43,-62.76"/>
+</g>
+<g id="node8" class="node">
+<title>TextView</title>
+<polygon fill="none" stroke="black" points="499,-36 422,-36 422,0 499,0 499,-36"/>
+<text text-anchor="middle" x="460.5" y="-14.9" font-family="monospace" font-size="12.00">TextView</text>
+</g>
+<g id="edge7" class="edge">
+<title>pipeline&#45;&gt;TextView</title>
+<path fill="none" stroke="black" d="M273.25,-40.45C311.41,-35.85 370.5,-28.73 411.86,-23.74"/>
+<polygon fill="black" stroke="black" points="412.46,-27.19 421.97,-22.52 411.63,-20.25 412.46,-27.19"/>
+</g>
+<g id="node5" class="node">
+<title>layout</title>
+<polygon fill="none" stroke="black" points="491.5,-90 429.5,-90 429.5,-54 491.5,-54 491.5,-90"/>
+<text text-anchor="middle" x="460.5" y="-68.9" font-family="monospace" font-size="12.00">layout</text>
+</g>
+<g id="edge4" class="edge">
+<title>Document&#45;&gt;layout</title>
+<path fill="none" stroke="black" d="M386.08,-70.68C396.76,-70.87 408.42,-71.08 419.25,-71.27"/>
+<polygon fill="black" stroke="black" points="419.25,-74.78 429.32,-71.46 419.38,-67.78 419.25,-74.78"/>
+</g>
+<g id="node6" class="node">
+<title>DocView</title>
+<polygon fill="none" stroke="black" points="604,-88 535,-88 535,-52 604,-52 604,-88"/>
+<text text-anchor="middle" x="569.5" y="-66.9" font-family="monospace" font-size="12.00">DocView</text>
+</g>
+<g id="edge5" class="edge">
+<title>layout&#45;&gt;DocView</title>
+<path fill="none" stroke="black" d="M491.59,-71.44C501.91,-71.24 513.67,-71.02 524.84,-70.82"/>
+<polygon fill="black" stroke="black" points="524.94,-74.31 534.88,-70.63 524.81,-67.32 524.94,-74.31"/>
+</g>
+<g id="node7" class="node">
+<title>viewer</title>
+<polygon fill="none" stroke="black" points="702,-63 640,-63 640,-27 702,-27 702,-63"/>
+<text text-anchor="middle" x="671" y="-41.9" font-family="monospace" font-size="12.00">viewer</text>
+</g>
+<g id="edge6" class="edge">
+<title>DocView&#45;&gt;viewer</title>
+<path fill="none" stroke="black" d="M604.19,-61.54C612.45,-59.46 621.38,-57.22 629.92,-55.07"/>
+<polygon fill="black" stroke="black" points="630.85,-58.45 639.69,-52.62 629.14,-51.66 630.85,-58.45"/>
+</g>
+<g id="node9" class="node">
+<title>terminal</title>
+<polygon fill="none" stroke="black" points="815,-63 738,-63 738,-27 815,-27 815,-63"/>
+<text text-anchor="middle" x="776.5" y="-41.9" font-family="monospace" font-size="12.00">terminal</text>
+</g>
+<g id="edge9" class="edge">
+<title>viewer&#45;&gt;terminal</title>
+<path fill="none" stroke="black" d="M702.21,-45C710.19,-45 719,-45 727.66,-45"/>
+<polygon fill="black" stroke="black" points="727.7,-48.5 737.7,-45 727.7,-41.5 727.7,-48.5"/>
+</g>
+<g id="edge8" class="edge">
+<title>TextView&#45;&gt;viewer</title>
+<path fill="none" stroke="black" d="M499.26,-22.89C536.16,-27.67 592.13,-34.92 629.83,-39.8"/>
+<polygon fill="black" stroke="black" points="629.59,-43.3 639.95,-41.11 630.49,-36.35 629.59,-43.3"/>
+</g>
+</g>
+</svg>
+</div>
+<ol type="1">
+<li><code>source.py</code> reads a file or a stream, only as far as asked.</li>
+<li><code>detect.py</code> names the type from the file name, then from the content.</li>
+<li><code>pipeline.py</code> picks a pipeline for the type and runs its stages.</li>
+<li>The result is a <code>Document</code> (<code>doc.py</code>) or a <code>TextView</code> (<code>view.py</code>).</li>
+<li><code>layout.py</code> turns a <code>Document</code> into display lines for the current width.</li>
+<li><code>viewer.py</code> shows lines, handles keys and searches. <code>app.py</code> ties this together
+and also covers <code>--print</code>, <code>-F</code> and output that is not a terminal.</li>
+</ol>
+<h2 id="pipelines-and-stages">Pipelines and stages</h2>
+<p>A stage is a function registered with <code>@stage(name, needs=[programs], slow=bool)</code>.
+The first stage gets the <code>Source</code>. Stages in between pass the path of an intermediate
+file. The last returns a <code>Document</code> or a <code>TextView</code>. <code>PIPELINES</code> lists, for each file
+type, named sequences of stages. The first that has its programs is the default, unless
+the configuration or command line names another. Users can add command stages and
+pipelines in the configuration.</p>
+<p>To add a renderer, write a stage and add a pipeline that uses it. Competing
+pipelines can be compared in the viewer with <code>P</code>.</p>
+<h2 id="content">Content</h2>
+<ul>
+<li><strong>Document</strong>: blocks holding runs of text. Runs have <em>roles</em> such as "bold", not
+colors. The markdown, org and pandoc parsers all produce it.</li>
+<li><strong>TextView</strong>: text, terminal output and code. Lines are styled when painted, so a
+large file or an endless stream opens at once.</li>
+<li><strong>Line</strong>: one row, or more for scaled text and images. <code>prefix</code> is decoration that
+search ignores. <code>cont</code> marks a line that continues a filled paragraph, which lets
+search find phrases across line breaks.</li>
+</ul>
+<h2 id="highlighting-and-themes">Highlighting and themes</h2>
+<p>Engines (Pygments, Emacs, external commands) turn code into tokens with names like
+"string.escape". Themes map tokens and document elements to styles, by variant and
+by language. Tokens do not depend on the theme, so they are cached.</p>
+<h2 id="work-in-the-background">Work in the background</h2>
+<p>The main thread owns the terminal. Slow pipelines, diagrams, image conversion and
+highlighting of large files run in a thread pool. Results wake the main loop, which
+lays out again while keeping the position. An image is loaded when first visible.</p>
+<h2 id="terminal">Terminal</h2>
+<p>At start <code>term.py</code> asks for the colors, cell size and supported protocols in one
+round trip, and other work goes on until the answer arrives. A frame is compared with
+the one before, and only rows and image placements that differ are sent.</p>
+<p>The mouse is reported to us except with Shift held. A selection is two characters of
+the view, by line and offset, where negative offsets are in the prefix. Where it begins
+decides what it may cover: <code>DocView.region</code> gives a source block, a section such as a quote,
+or no limit. <code>CodePlace</code> ties each line of a source block to its row of source, so that
+copied code comes from the source and not from the screen. Buttons are in the <code>suffix</code> of
+a line, which is never part of a selection. They exist only while <code>Context.mouse</code> is set.
+<code>link_footnotes</code> in <code>doc.py</code> ties footnotes to their markers for all parsers.</p>
+<h2 id="cache">Cache</h2>
+<p><code>cache.py</code> keeps small results in sqlite3 and images and PDFs as files, both under a
+hash of the content and all parameters. Old entries are removed when it grows too large.</p>
+<h2 id="emacs">Emacs</h2>
+<p><code>emacs.py</code> starts a daemon with <code>emacs -Q</code> and our <code>elisp/many-init.el</code>. Its socket is
+in the user's private runtime directory and its name holds a hash of the elisp, so a new
+version gets a new daemon. It reads none of the user's Emacs files.</p>
+<h2 id="untrusted-content">Untrusted content</h2>
+<p>Files are only data. Control characters are shown, not sent. Remote images are
+fetched only when the user presses <code>D</code>. Org source blocks and evaluating macros are not run. LaTeX runs without shell
+escape and without a project's <code>latexmkrc</code>. PlantUML runs in its sandbox profile.</p>
+<h2 id="startup-time">Startup time</h2>
+<p>Modules import heavy dependencies inside functions. Check with
+<code>python -X importtime -m many --print FILE</code>.</p>
+<h2 id="documentation">Documentation</h2>
+<p>The pages in <code>docs/</code> are markdown. <code>scripts/docs.py</code> makes the HTML beside them with pandoc, and
+<code>uv build</code> runs it. The order of pages is that of the links in each <code>index.md</code>, and a link that
+leads nowhere is an error. <code>scripts/screenshots.py</code> takes the pictures again, in kitty on a
+virtual X server. The picture in <code>index.md</code> shows that page, so it is taken several times over.</p>
+</main>
+<footer>
+<a class="source" href="https://github.com/brettviren/many/blob/master/docs/design.md">docs/design.md</a>
+<nav aria-label="Neighbours"><a href="howto/configure.html" rel="prev">← <span>Configure</span></a><a href="index.html">↑ up</a></nav>
+</footer>
+<script>if (innerWidth < 960) document.querySelector(".tree").open = false</script>
+</body>
+</html>

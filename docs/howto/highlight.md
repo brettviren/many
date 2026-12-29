@@ -2,6 +2,8 @@
 
 Pygments, inside the program, is the default. Emacs and external commands also work.
 
+![Python source with line numbers](../screenshots/source.png)
+
 ```sh
 many --highlighter emacs init.el
 many config set highlight.engine bat

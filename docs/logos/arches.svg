@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>many: a letter m whose arches hold pages</title>
+  <path fill="#1f7a5a" d="M8 112V22h18v9c6-8 13-11 21-11 10 0 17 4 21 12 6-8 14-12 24-12 18 0 28 11 28 31v61z"/>
+  <path fill="#f4faf3" d="M26 112V54c0-10 6-16 15-16s14 6 14 16v58z"/>
+  <path fill="#f4faf3" d="M73 112V54c0-10 6-16 15-16s14 6 14 16v58z"/>
+  <g stroke="#35a37a" stroke-width="5" stroke-linecap="round"><path d="M33.5 62h14"/><path d="M33.5 75h9"/><path d="M33.5 88h14"/><path d="M33.5 101h11"/><path d="M80.5 62h11"/><path d="M80.5 75h14"/><path d="M80.5 88h8"/><path d="M80.5 101h14"/></g>
+</svg>

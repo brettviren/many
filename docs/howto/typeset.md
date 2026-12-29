@@ -5,6 +5,8 @@ many -T notes.md      # markdown, org, LaTeX, ... to PDF, shown as pages
 many report.pdf       # a PDF directly
 ```
 
+![A markdown file as typeset pages](../screenshots/typeset.png)
+
 In the viewer, `V` switches between the typeset and the usual view, and `P` steps
 through all pipelines. `+` and `_` change the size of pages.
 

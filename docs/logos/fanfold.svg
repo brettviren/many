@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>many: fanfold paper folded into an M</title>
+  <path fill="#1f7a5a" d="M10 18h30l24 46v44L10 18z"/>
+  <path fill="#35a37a" d="M118 18H88L64 64v44l54-90z"/>
+  <path fill="#f4faf3" d="M10 18h30v92H10z"/>
+  <path fill="#f4faf3" d="M88 18h30v92H88z"/>
+  <g><path fill="#bfe3c9" d="M10 28h30v9h-30z"/><path fill="#bfe3c9" d="M10 46h30v9h-30z"/><path fill="#bfe3c9" d="M10 64h30v9h-30z"/><path fill="#bfe3c9" d="M10 82h30v9h-30z"/><path fill="#bfe3c9" d="M10 100h30v9h-30z"/><path fill="#bfe3c9" d="M88 28h30v9h-30z"/><path fill="#bfe3c9" d="M88 46h30v9h-30z"/><path fill="#bfe3c9" d="M88 64h30v9h-30z"/><path fill="#bfe3c9" d="M88 82h30v9h-30z"/><path fill="#bfe3c9" d="M88 100h30v9h-30z"/></g>
+  <g fill="#12332b"><circle cx="15.5" cy="28" r="2.1"/><circle cx="15.5" cy="40" r="2.1"/><circle cx="15.5" cy="52" r="2.1"/><circle cx="15.5" cy="64" r="2.1"/><circle cx="15.5" cy="76" r="2.1"/><circle cx="15.5" cy="88" r="2.1"/><circle cx="15.5" cy="100" r="2.1"/><circle cx="112.5" cy="28" r="2.1"/><circle cx="112.5" cy="40" r="2.1"/><circle cx="112.5" cy="52" r="2.1"/><circle cx="112.5" cy="64" r="2.1"/><circle cx="112.5" cy="76" r="2.1"/><circle cx="112.5" cy="88" r="2.1"/><circle cx="112.5" cy="100" r="2.1"/></g>
+  <path fill="none" stroke="#12332b" stroke-width="4" stroke-linejoin="round" d="M10 18h30l24 46 24-46h30v92H88V62.5L64 108 40 62.500V110H10z"/>
+</svg>

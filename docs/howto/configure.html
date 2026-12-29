@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="scripts/docs.py">
+<title>Configure · many</title>
+<meta name="description" content="A less-like terminal pager that renders documents, code, images and diagrams beautifully in kitty">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../style/site.css">
+</head>
+<body class="page">
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<a class="brand" href="../index.html"><img src="../logo.svg" alt="" width="36" height="36">many</a>
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="../index.html">docs</a> / <a href="index.html">How-to guides</a> / <b>Configure</b></nav>
+<a class="repo" href="https://github.com/brettviren/many">Repository</a>
+</header>
+<details class="tree" open>
+<summary>Contents</summary>
+<nav aria-label="Contents">
+<ul><li><a href="../README.html">README</a></li><li><a href="index.html">How-to guides</a><ul><li><a href="navigate.html">Move and search</a></li><li><a href="diagrams.html">View diagrams</a></li><li><a href="typeset.html">View typeset pages</a></li><li><a href="watch.html">Follow a file as it changes</a></li><li><a href="highlight.html">Choose a syntax highlighter</a></li><li><a href="shell.html">Use with the shell and other programs</a></li><li><a href="configure.html" aria-current="page">Configure</a><ul class="parts"><li><a href="#keys">Keys</a></li><li><a href="#themes">Themes</a></li><li><a href="#pipelines">Pipelines</a></li><li><a href="#org-attachments">Org attachments</a></li></ul></li></ul></li><li><a href="../design.html">Design</a></li></ul>
+</nav>
+</details>
+<main id="text">
+<h1 id="configure">Configure</h1>
+<p>Everything has a default. Settings are read from <code>~/.config/many/config.toml</code> and then
+<code>~/.config/many/&lt;hostname&gt;.toml</code>.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config explain            <span class="co"># describe all options</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config list <span class="at">--changed</span>     <span class="co"># what you have set, and where</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config set theme.name gruvbox</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config set <span class="at">--host</span> document.max_width 120</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config check              <span class="co"># find mistakes and missing programs</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> <span class="at">--set</span> theme.variant=light file.md   <span class="co"># for one run</span></span></code></pre></div>
+<h2 id="keys">Keys</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[keys]</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="dt">&quot;C-c C-c&quot;</span> <span class="op">=</span> <span class="st">&quot;quit&quot;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="dt">&quot;x&quot;</span> <span class="op">=</span> <span class="st">&quot;next-file&quot;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="dt">&quot;p&quot;</span> <span class="op">=</span> <span class="st">&quot;&quot;</span>            <span class="co"># unbind</span></span></code></pre></div>
+<p><code>many config keys</code> lists the commands.</p>
+<h2 id="themes">Themes</h2>
+<p><code>many config themes</code> lists them, and <code>M-t</code> tries them in turn. This is <code>gruvbox</code> in a light terminal:</p>
+<p><a href="../screenshots/light.png" class="shot"><img src="../screenshots/light.png" alt="An org file in the light gruvbox theme" /></a></p>
+<p>Your own go in
+<code>~/.config/many/themes/NAME.toml</code>:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="dt">inherit</span> <span class="op">=</span> <span class="st">&quot;default&quot;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">[dark.palette]</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="dt">blue</span> <span class="op">=</span> <span class="st">&quot;#88aaff&quot;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="kw">[dark.document]</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="dt">h1</span> <span class="op">=</span> <span class="st">&quot;bold orange&quot;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="kw">[dark.code.python]</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="dt">decorator</span> <span class="op">=</span> <span class="st">&quot;italic teal&quot;</span></span></code></pre></div>
+<h2 id="pipelines">Pipelines</h2>
+<p><code>many info FILE</code> shows the detected type and its pipelines. Add your own from commands:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[types]</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="dt">&quot;*.adoc&quot;</span> <span class="op">=</span> <span class="st">&quot;asciidoc&quot;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="kw">[stages.adoc-html]</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="dt">command</span> <span class="op">=</span> <span class="op">[</span><span class="st">&quot;asciidoctor&quot;</span><span class="op">,</span> <span class="st">&quot;-o&quot;</span><span class="op">,</span> <span class="st">&quot;{out}&quot;</span><span class="op">,</span> <span class="st">&quot;{in}&quot;</span><span class="op">]</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="dt">output</span> <span class="op">=</span> <span class="st">&quot;html&quot;</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="kw">[custom_pipelines.adoc]</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="dt">input</span> <span class="op">=</span> <span class="st">&quot;asciidoc&quot;</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="dt">stages</span> <span class="op">=</span> <span class="op">[</span><span class="st">&quot;adoc-html&quot;</span><span class="op">,</span> <span class="st">&quot;pandoc&quot;</span><span class="op">]</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="kw">[pipelines]</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="dt">asciidoc</span> <span class="op">=</span> <span class="st">&quot;adoc&quot;</span></span></code></pre></div>
+<h2 id="org-attachments">Org attachments</h2>
+<p>Links such as <code>[[attachment:plot.png]]</code> show as images. The folder is found as Emacs does, from
+the <code>ID</code> or <code>DIR</code> property of the entry or one above it. If you changed <code>org-attach-id-dir</code>
+(formerly <code>org-attach-directory</code>), tell <code>many</code>:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config set org.attach_dir ~/org/attach</span></code></pre></div>
+</main>
+<footer>
+<a class="source" href="https://github.com/brettviren/many/blob/master/docs/howto/configure.md">docs/howto/configure.md</a>
+<nav aria-label="Neighbours"><a href="shell.html" rel="prev">← <span>Use with the shell and other programs</span></a><a href="index.html">↑ up</a><a href="../design.html" rel="next"><span>Design</span> →</a></nav>
+</footer>
+<script>if (innerWidth < 960) document.querySelector(".tree").open = false</script>
+</body>
+</html>

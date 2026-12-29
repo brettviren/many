@@ -32,6 +32,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/many"]
 
+# Runs hatch_build.py, which makes the HTML pages in docs/.
+[tool.hatch.build.targets.sdist.hooks.custom]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]

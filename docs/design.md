@@ -89,3 +89,10 @@ escape and without a project's `latexmkrc`. PlantUML runs in its sandbox profile
 
 Modules import heavy dependencies inside functions. Check with
 `python -X importtime -m many --print FILE`.
+
+## Documentation
+
+The pages in `docs/` are markdown. `scripts/docs.py` makes the HTML beside them with pandoc, and
+`uv build` runs it. The order of pages is that of the links in each `index.md`, and a link that
+leads nowhere is an error. `scripts/screenshots.py` takes the pictures again, in kitty on a
+virtual X server. The picture in `index.md` shows that page, so it is taken several times over.

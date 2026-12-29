@@ -3,6 +3,8 @@
 Code blocks in `dot`, `mermaid` and `plantuml`, and display math, are shown as images.
 Files such as `graph.dot` are too.
 
+![Diagrams in three languages, drawn by many](../screenshots/diagrams.png)
+
 - `t` cycles all diagrams between image, code and both.
 - `T` does so for the first diagram on the screen.
 

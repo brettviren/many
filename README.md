@@ -1,3 +1,5 @@
+![Logo of many](docs/logo.svg)
+
 # many
 
 *Even if less is more than most, sometimes you want many.*
@@ -15,6 +17,8 @@ git log -p | many         # stands in for less
 ```
 
 Press `h` for the key bindings, which follow `less` and Emacs.
+
+![A markdown file shown by many](docs/screenshots/markdown.png)
 
 ## Install
 
@@ -66,7 +70,8 @@ program, which `many config check` lists. Files packed with gzip, bzip2 or xz ar
 
 ## More
 
-- [How-to guides](docs/howto/)
+- [Home page](docs/index.md)
+- [How-to guides](docs/howto/index.md)
 - [Design](docs/design.md)
 
 ## License

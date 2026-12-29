@@ -22,6 +22,8 @@ images count too. An image is known by the extension of its URL, such as `.png`.
 
 ## Mouse
 
+![A table and source code with their buttons](../screenshots/code.png)
+
 - Click **⧉ copy** at the top of a source block, quote or note to select and copy all of it.
   The title of a note is left out.
 - Click **⧉ csv** above a table to copy its cells as comma-separated values, with quotes where
@@ -61,3 +63,5 @@ their buttons are not shown.
 - After either kind, `n` and `N` step through the same matches.
 
 Lower case text ignores case. `-i` changes that, and `M-u` hides the highlighting.
+
+![A fuzzy search in Python source with C-s](../screenshots/search.png)

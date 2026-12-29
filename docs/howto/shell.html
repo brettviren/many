@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="scripts/docs.py">
+<title>Use with the shell and other programs · many</title>
+<meta name="description" content="A less-like terminal pager that renders documents, code, images and diagrams beautifully in kitty">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../style/site.css">
+</head>
+<body class="page">
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<a class="brand" href="../index.html"><img src="../logo.svg" alt="" width="36" height="36">many</a>
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="../index.html">docs</a> / <a href="index.html">How-to guides</a> / <b>Use with the shell and other programs</b></nav>
+<a class="repo" href="https://github.com/brettviren/many">Repository</a>
+</header>
+<details class="tree" open>
+<summary>Contents</summary>
+<nav aria-label="Contents">
+<ul><li><a href="../README.html">README</a></li><li><a href="index.html">How-to guides</a><ul><li><a href="navigate.html">Move and search</a></li><li><a href="diagrams.html">View diagrams</a></li><li><a href="typeset.html">View typeset pages</a></li><li><a href="watch.html">Follow a file as it changes</a></li><li><a href="highlight.html">Choose a syntax highlighter</a></li><li><a href="shell.html" aria-current="page">Use with the shell and other programs</a><ul class="parts"><li><a href="#completion">Completion</a></li><li><a href="#in-place-of-less">In place of less</a></li></ul></li><li><a href="configure.html">Configure</a></li></ul></li><li><a href="../design.html">Design</a></li></ul>
+</nav>
+</details>
+<main id="text">
+<h1 id="use-with-the-shell-and-other-programs">Use with the shell and other programs</h1>
+<h2 id="completion">Completion</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> completions fish <span class="op">&gt;</span> ~/.config/fish/completions/many.fish</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> completions bash <span class="op">&gt;</span> ~/.local/share/bash-completion/completions/many</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> completions zsh  <span class="op">&gt;</span> ~/.zfunc/_many</span></code></pre></div>
+<h2 id="in-place-of-less">In place of less</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">PAGER</span><span class="op">=</span>many</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> config <span class="at">--global</span> core.pager many</span></code></pre></div>
+<p>The common <code>less</code> options work, and so do <code>F</code>, <code>X</code>, <code>S</code>, <code>N</code>, <code>i</code> and <code>s</code> in the <code>LESS</code>
+variable. When output is not a terminal, content passes through unchanged. Use <code>--print</code>
+to get rendered text:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> <span class="at">--print</span> <span class="at">--color</span><span class="op">=</span>always <span class="at">--width</span> 80 notes.md</span></code></pre></div>
+<p><code>NO_COLOR=1</code> or <code>--no-color</code> turns color off.</p>
+</main>
+<footer>
+<a class="source" href="https://github.com/brettviren/many/blob/master/docs/howto/shell.md">docs/howto/shell.md</a>
+<nav aria-label="Neighbours"><a href="highlight.html" rel="prev">← <span>Choose a syntax highlighter</span></a><a href="index.html">↑ up</a><a href="configure.html" rel="next"><span>Configure</span> →</a></nav>
+</footer>
+<script>if (innerWidth < 960) document.querySelector(".tree").open = false</script>
+</body>
+</html>

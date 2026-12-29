@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="scripts/docs.py">
+<title>View typeset pages · many</title>
+<meta name="description" content="A less-like terminal pager that renders documents, code, images and diagrams beautifully in kitty">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../style/site.css">
+</head>
+<body class="page">
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<a class="brand" href="../index.html"><img src="../logo.svg" alt="" width="36" height="36">many</a>
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="../index.html">docs</a> / <a href="index.html">How-to guides</a> / <b>View typeset pages</b></nav>
+<a class="repo" href="https://github.com/brettviren/many">Repository</a>
+</header>
+<details class="tree" open>
+<summary>Contents</summary>
+<nav aria-label="Contents">
+<ul><li><a href="../README.html">README</a></li><li><a href="index.html">How-to guides</a><ul><li><a href="navigate.html">Move and search</a></li><li><a href="diagrams.html">View diagrams</a></li><li><a href="typeset.html" aria-current="page">View typeset pages</a></li><li><a href="watch.html">Follow a file as it changes</a></li><li><a href="highlight.html">Choose a syntax highlighter</a></li><li><a href="shell.html">Use with the shell and other programs</a></li><li><a href="configure.html">Configure</a></li></ul></li><li><a href="../design.html">Design</a></li></ul>
+</nav>
+</details>
+<main id="text">
+<h1 id="view-typeset-pages">View typeset pages</h1>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> <span class="at">-T</span> notes.md      <span class="co"># markdown, org, LaTeX, ... to PDF, shown as pages</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> report.pdf       <span class="co"># a PDF directly</span></span></code></pre></div>
+<p><a href="../screenshots/typeset.png" class="shot"><img src="../screenshots/typeset.png" alt="A markdown file as typeset pages" /></a></p>
+<p>In the viewer, <code>V</code> switches between the typeset and the usual view, and <code>P</code> steps
+through all pipelines. <code>+</code> and <code>_</code> change the size of pages.</p>
+<p>Make it the default for a type, or choose another engine:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config set pipelines.latex pdf</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config set typeset.pdf_engine lualatex</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config set typeset.invert true    <span class="co"># dark pages on a dark terminal</span></span></code></pre></div>
+</main>
+<footer>
+<a class="source" href="https://github.com/brettviren/many/blob/master/docs/howto/typeset.md">docs/howto/typeset.md</a>
+<nav aria-label="Neighbours"><a href="diagrams.html" rel="prev">← <span>View diagrams</span></a><a href="index.html">↑ up</a><a href="watch.html" rel="next"><span>Follow a file as it changes</span> →</a></nav>
+</footer>
+<script>if (innerWidth < 960) document.querySelector(".tree").open = false</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="scripts/docs.py">
+<title>View diagrams · many</title>
+<meta name="description" content="A less-like terminal pager that renders documents, code, images and diagrams beautifully in kitty">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../style/site.css">
+</head>
+<body class="page">
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<a class="brand" href="../index.html"><img src="../logo.svg" alt="" width="36" height="36">many</a>
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="../index.html">docs</a> / <a href="index.html">How-to guides</a> / <b>View diagrams</b></nav>
+<a class="repo" href="https://github.com/brettviren/many">Repository</a>
+</header>
+<details class="tree" open>
+<summary>Contents</summary>
+<nav aria-label="Contents">
+<ul><li><a href="../README.html">README</a></li><li><a href="index.html">How-to guides</a><ul><li><a href="navigate.html">Move and search</a></li><li><a href="diagrams.html" aria-current="page">View diagrams</a><ul class="parts"><li><a href="#mermaid">Mermaid</a></li></ul></li><li><a href="typeset.html">View typeset pages</a></li><li><a href="watch.html">Follow a file as it changes</a></li><li><a href="highlight.html">Choose a syntax highlighter</a></li><li><a href="shell.html">Use with the shell and other programs</a></li><li><a href="configure.html">Configure</a></li></ul></li><li><a href="../design.html">Design</a></li></ul>
+</nav>
+</details>
+<main id="text">
+<h1 id="view-diagrams">View diagrams</h1>
+<p>Code blocks in <code>dot</code>, <code>mermaid</code> and <code>plantuml</code>, and display math, are shown as images.
+Files such as <code>graph.dot</code> are too.</p>
+<p><a href="../screenshots/diagrams.png" class="shot"><img src="../screenshots/diagrams.png" alt="Diagrams in three languages, drawn by many" /></a></p>
+<ul>
+<li><code>t</code> cycles all diagrams between image, code and both.</li>
+<li><code>T</code> does so for the first diagram on the screen.</li>
+</ul>
+<p>Buttons above a diagram copy its source, or the drawing as PNG or SVG. See <a href="navigate.html#mouse">Mouse</a>.</p>
+<p>Each needs its program: <code>dot</code>, <code>mmdr</code>, <code>plantuml</code> or LaTeX. If yours has another name
+or needs options, set the command:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> config set diagram.plantuml <span class="st">&#39;[&quot;java&quot;, &quot;-jar&quot;, &quot;/opt/plantuml.jar&quot;]&#39;</span></span></code></pre></div>
+<h2 id="mermaid">Mermaid</h2>
+<p><a href="https://github.com/1jehuang/mermaid-rs-renderer"><code>mmdr</code></a> is written in Rust and needs no
+JavaScript or browser:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">cargo</span> install mermaid-rs-renderer</span></code></pre></div>
+<p>The original <code>mmdc</code> also works, if you set <code>diagram.mermaid</code> to <code>["mmdc"]</code>.</p>
+</main>
+<footer>
+<a class="source" href="https://github.com/brettviren/many/blob/master/docs/howto/diagrams.md">docs/howto/diagrams.md</a>
+<nav aria-label="Neighbours"><a href="navigate.html" rel="prev">← <span>Move and search</span></a><a href="index.html">↑ up</a><a href="typeset.html" rel="next"><span>View typeset pages</span> →</a></nav>
+</footer>
+<script>if (innerWidth < 960) document.querySelector(".tree").open = false</script>
+</body>
+</html>
