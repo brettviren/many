@@ -39,7 +39,9 @@ _FOOTNOTE = re.compile(r"\[fn:([\w-]+)\]\s*(.*)$")
 _RULE = re.compile(r"\s*-{5,}\s*$")
 _LATEX_ENV = re.compile(r"\s*\\begin\{([\w*]+)\}")
 _IMAGE = re.compile(r"\.(?:png|jpe?g|gif|webp|svg|bmp|tiff?|pdf)$", re.I)
-_LINK_LINE = re.compile(r"\s*\[\[([^\]]+)\]\]\s*$")
+_LINK_LINE = re.compile(r"\s*\[\[([^\]]+)\](?:\[([^\]]+)\])?\]\s*$")
+_ALONE = re.compile(r"\*+ |\s*#\+|\s*\[\[[^\]]+\](?:\[[^\]]+\])?\]\s*$")  # what may follow an image at once
+_PROPERTY = re.compile(r"\s*:([\w-]+):\s+(.*?)\s*$")
 
 _MARKUP = {"*": "bold", "/": "italic", "_": "underline", "+": "strike", "=": "code", "~": "code"}
 _INLINE = re.compile(
@@ -76,12 +78,18 @@ _ENTITIES = {
 _HIDDEN_WORDS = {"noindent", "newpage", "clearpage", "pagebreak", "hfill", "vfill", "tableofcontents"}
 
 
-def parse(text, folder=".", drawers=False):
-    return _Reader(text, folder, drawers).read()
+def parse(text, folder=".", drawers=False, attach_dir="data/"):
+    return _Reader(text, folder, drawers, attach_dir).read()
+
+
+def source_block(text, lang):
+    """An org source block, with commas before lines that org would misread."""
+    text = re.sub(r"(?m)^(\s*)(,*(?:\*|#\+))", r"\1,\2", text)
+    return f"#+begin_src {lang}\n{text}\n#+end_src"
 
 
 class _Reader:
-    def __init__(self, text, folder, drawers):
+    def __init__(self, text, folder, drawers, attach_dir):
         self.lines = text.split("\n")
         self.folder = folder
         self.drawers = drawers
@@ -89,9 +97,12 @@ class _Reader:
         self.done = {"DONE", "CANCELLED", "CANCELED"}
         self.meta = {}
         self.footnotes = 0
+        self.attach_dirs = list(dict.fromkeys((attach_dir, "data/")))  # org looks in both too
+        self.entries = []  # (level, attachment folders) of the current heading and those above it
 
     def read(self):
         self.settings()
+        self.enter(0, 0)
         body = self.blocks(0, len(self.lines))
         head = []
         title = " ".join(self.meta.get("title", ()))
@@ -160,6 +171,7 @@ class _Reader:
             if first == "*" and line[0] == "*" and (m := _HEADING.match(line)):
                 flush()
                 attrs.clear()
+                self.enter(len(m[1]), at + 1)
                 heading = self.heading(m)
                 heading.src = at
                 out.append(heading)
@@ -175,6 +187,8 @@ class _Reader:
                     if stop is not None:
                         block = self.special(m[1].lower(), m[2].strip(), at + 1, stop, attrs)
                         if block is not None:
+                            if m[1].lower() == "src":
+                                block.source = self.source(begin, at, stop + 1)
                             add(block, at)
                         at = stop + 1
                         continue
@@ -216,7 +230,10 @@ class _Reader:
                     at += 1
                 table = self.table(lines[start:at])
                 if table:
-                    table.source = self.table_source(begin, start, at, end)
+                    last = at
+                    while last < end and _FORMULA.match(lines[last]):
+                        last += 1
+                    table.source = self.source(begin, start, last)
                     add(table, start)
                 continue
             elif first == "-" and _RULE.match(line):
@@ -256,9 +273,9 @@ class _Reader:
                 at = stop
                 continue
             if m := _LINK_LINE.match(line):
-                path = self.local_image(m[1])
+                path = self.local_image(m[1], m[2])
                 alone = not para and (
-                    at + 1 >= end or not lines[at + 1].strip() or attrs or _LINK_LINE.match(lines[at + 1])
+                    at + 1 >= end or not lines[at + 1].strip() or attrs or _ALONE.match(lines[at + 1])
                 )
                 if path and alone:
                     add(Image(path, alt=os.path.basename(path)), at)
@@ -331,14 +348,12 @@ class _Reader:
                 out += self.inline(" " + part.strip() + "  ")
         return out
 
-    def table_source(self, begin, start, stop, end):
-        """The lines of a table and the keywords that belong to it."""
+    def source(self, begin, start, stop):
+        """The lines of an element, with the keywords above that belong to it."""
         import textwrap
 
         while start > begin and _AFFILIATED.match(self.lines[start - 1]):
             start -= 1
-        while stop < end and _FORMULA.match(self.lines[stop]):
-            stop += 1
         return textwrap.dedent("\n".join(self.lines[start:stop]))
 
     def table(self, lines):
@@ -420,7 +435,47 @@ class _Reader:
 
     # Inline text
 
-    def local_image(self, target):
+    def enter(self, level, at):
+        """Note the attachment folders of an entry whose first line is `at`."""
+        while self.entries and self.entries[-1][0] >= level:
+            self.entries.pop()
+        lines = self.lines
+        if level and at < len(lines) and _PLANNING.match(lines[at]):
+            at += 1
+        while not level and at < len(lines) and (not lines[at].strip() or lines[at].startswith("#")):
+            at += 1  # the properties of the whole file may follow comments
+        found = {}
+        if at < len(lines) and lines[at].strip().upper() == ":PROPERTIES:":
+            for line in lines[at + 1 :]:
+                m = _PROPERTY.match(line)
+                if not m:
+                    break
+                found[m[1].upper()] = m[2]
+        folders = [found[k] for k in ("DIR", "ATTACH_DIR") if k in found]
+        if ident := found.get("ID"):
+            parts = [f"{ident[:n]}/{ident[n:]}" for n in (2, 6) if len(ident) > n] + [f"__/{ident[0]}/{ident}"]
+            folders += [os.path.join(base, part) for base in self.attach_dirs for part in parts]
+        self.entries.append((level, folders))
+
+    def attachment(self, name):
+        """Path of an attachment of the current entry or one that holds it."""
+        paths = [
+            os.path.normpath(os.path.join(self.folder, os.path.expanduser(folder), name))
+            for _, folders in reversed(self.entries)
+            for folder in folders
+        ]
+        # If there is no such file then the view tells so.
+        return next((p for p in paths if os.path.exists(p)), paths[0] if paths else None)
+
+    def local_image(self, target, description=None):
+        """Path of the image that a link shows, or None if it is just a link."""
+        if target.startswith("attachment:"):
+            name = target.removeprefix("attachment:")
+            # Org describes attachments by their names, which says nothing new.
+            shown = _IMAGE.search(name) and description in (None, name)
+            return self.attachment(name) if shown else None
+        if description:
+            return None
         target = target.removeprefix("file:")
         if re.match(r"[a-zA-Z][\w+.-]*:", target) or not _IMAGE.search(target):
             return None
@@ -448,7 +503,7 @@ class _Reader:
         kind = m.lastgroup
         if m["link"]:
             target = m["link"].replace("\\", "")
-            path = None if m["desc"] else self.local_image(target)
+            path = self.local_image(target, m["desc"])
             if path:
                 return [Run(os.path.basename(path), (*roles, "image"), target, path)]
             text = m["desc"] or re.sub(r"^(?:file|id):", "", target)

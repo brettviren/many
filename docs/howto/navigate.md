@@ -29,8 +29,9 @@ images count too. An image is known by the extension of its URL, such as `.png`.
   column widths and alignments, `#+name`, `#+caption`, `#+attr_...` and `#+TBLFM` lines.
   Other formats and pipelines, such as those using pandoc, have no `src`.
 - Click **⧉ png**, **⧉ jpg** and such above an image to copy the data of its file.
-- Diagrams have a button named by their language, such as **⧉ dot**, that copies the source, and
-  **⧉ png** and **⧉ svg** that copy the drawing. These have the colors that the diagram program
+- Diagrams have a button named by their language, such as **⧉ dot**, that copies the source.
+  **⧉ org** copies it as an org source block. In an org file that is the original block with its
+  header arguments, `#+name` and such. **⧉ png** and **⧉ svg** copy the drawing. These have the colors that the diagram program
   chooses, on white, and not those of the terminal. Display math has the same with **⧉ latex**.
 - Click a footnote marker to go to the footnote, and `↩` there to go back to a marker. `''` also
   returns to where you were.

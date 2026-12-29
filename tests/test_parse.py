@@ -252,3 +252,57 @@ def test_footnotes_link_both_ways(parse, text):
 def test_inline_and_missing_footnotes_have_no_links():
     blocks = org.parse("a[fn:: inline] b[fn:gone]\n\n[fn:1] other\n").blocks
     assert not any(r.href for r in blocks[0].runs) and blocks[1].items[0].refs is None
+
+
+def test_org_attachments(tmp_path):
+    ident = "83094a25-877e-4ce0"
+    for path in (f"data/83/{ident[2:]}/a.png", "own/b.svg", f"att/83094a/{ident[6:]}/c.jpg", "data/__/x/x/d.png"):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text("")
+    text = f"""\
+#+title: T
+:PROPERTIES:
+:ID: x
+:END:
+[[attachment:d.png]]
+* One
+SCHEDULED: <2026-12-31 Thu>
+:PROPERTIES:
+:ID:       {ident}
+:END:
+[[attachment:a.png]]
+
+[[attachment:a.png][a.png]]
+
+[[attachment:a.png][a description]] and [[attachment:notes.txt]]
+
+[[attachment:gone.png]]
+** Two
+:PROPERTIES:
+:DIR: own
+:END:
+[[attachment:b.svg]]
+
+[[attachment:c.jpg]]
+* Three
+[[attachment:a.png]]
+"""
+    blocks = org.parse(text, str(tmp_path), attach_dir=str(tmp_path / "att")).blocks
+    found = [b.path.removeprefix(f"{tmp_path}/") for b in blocks if isinstance(b, Image)]
+    a = f"data/83/{ident[2:]}/a.png"
+    assert found[:3] == ["data/__/x/x/d.png", a, a] and found[3].endswith("gone.png")
+    assert found[4:6] == ["own/b.svg", f"att/83094a/{ident[6:]}/c.jpg"]
+    links = [r for b in blocks if isinstance(b, Para) for r in b.runs if r.href]
+    assert [r.text for r in links] == ["a description", "attachment:notes.txt"] and not any(r.image for r in links)
+    # The last entry has only the ID of the file, whose folder lacks this image.
+    assert found[6].endswith("__/x/x/a.png")
+    assert org.parse("[[attachment:a.png]]\n").blocks[0].runs[0].text == "attachment:a.png"
+
+
+def test_org_source_of_diagrams():
+    block = "#+name: fig\n#+begin_src dot :file fig.svg\n  graph { a }\n#+end_src"
+    assert org.parse(f"text\n\n{block}\n").blocks[1].source == block
+    text = "@startmindmap\n* a\n** b\n#+x\n,* c\n@endmindmap"
+    made = org.source_block(text, "plantuml")
+    assert "\n,* a\n,** b\n,#+x\n,,* c\n" in made
+    assert org.parse(made).blocks[0].text == text

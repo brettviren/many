@@ -41,7 +41,9 @@ class Para(Block):
 
 
 class Code(Block):
-    __slots__ = fields = ("text", "lang", "caption", "role")
+    """`source` is the markup of an org source block, if it came from one."""
+
+    __slots__ = fields = ("text", "lang", "caption", "role", "source")
 
 
 class Quote(Block):

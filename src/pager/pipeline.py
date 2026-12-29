@@ -303,7 +303,7 @@ def _org(ctx, source):
     """Parse org in Python"""
     from .parse.org import parse
 
-    return parse(_as_text(source), ctx.folder, ctx.cfg["document.show_drawers"])
+    return parse(_as_text(source), ctx.folder, ctx.cfg["document.show_drawers"], ctx.cfg["org.attach_dir"])
 
 
 _PANDOC_FORMATS = {"markdown": "markdown+lists_without_preceding_blankline+emoji"}

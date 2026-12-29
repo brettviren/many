@@ -218,9 +218,13 @@ def test_diagram_buttons(pager, tmp_path, lang, program, text):
         pytest.skip(f"needs {program} and rsvg-convert")
     (tmp_path / "a.md").write_text(f"```{lang}\n{text}\n```\n\nend\n")
     name = "latex" if lang == "math" else lang
-    p = pager("a.md", graphics=True, rows=40).wait(f"\u29c9 {name} \u29c9 png \u29c9 svg", 30)
+    names = [name, "png", "svg"] if lang == "math" else [name, "org", "png", "svg"]
+    p = pager("a.md", graphics=True, rows=40).wait(" ".join(f"\u29c9 {n}" for n in names), 30)
     p.mouse(("M", 0, *p.cell(f"\u29c9 {name}"))).wait("Copied")
     assert p.copied["c"] == text and not p.data
+    if lang != "math":
+        p.mouse(("M", 0, *p.cell("\u29c9 org"))).wait("Copied")
+        assert p.copied["c"] == f"#+begin_src {lang}\n{text}\n#+end_src"
     p.mouse(("M", 0, *p.cell("\u29c9 svg"))).wait("Copied image/svg", 30)
     mime, data = p.data["c"]
     assert mime == "image/svg+xml" and b"<svg" in data

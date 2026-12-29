@@ -75,6 +75,9 @@ OPTIONS = {
     "highlight.max_bytes": Opt(2_000_000, "Larger files are shown without highlighting."),
     "search.case": Opt("smart", "Case sensitivity of searches.", ("smart", "ignore", "sensitive")),
     "search.fuzzy_gap": Opt(8, "Most characters skipped between two typed characters of a fuzzy search."),
+    "org.attach_dir": Opt(
+        "data/", "Folder of org attachments, as org-attach-id-dir in Emacs. Relative to the org file unless absolute."
+    ),
     "emacs.command": Opt("emacs", "Emacs program for the private daemon."),
     "emacs.idle_timeout": Opt(3600, "Seconds without use after which the Emacs daemon exits. 0 is never."),
     "emacs.timeout": Opt(30.0, "Seconds to wait for one Emacs request."),

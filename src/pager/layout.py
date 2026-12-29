@@ -439,7 +439,7 @@ class _Layout:
                     screen_fraction=1.0,
                     small=0,
                     scale=1.3 if engine == "math" else 1,
-                    buttons=self.diagram_buttons(block.text, engine),
+                    buttons=self.diagram_buttons(block, engine),
                 )
             except (PagerError, OSError) as err:
                 job.error = str(err)
@@ -452,14 +452,17 @@ class _Layout:
             lines += self.wrap([Span(clean(f"⚠ {job.error}"), self.style("error"))], width)
         return lines
 
-    def diagram_buttons(self, text, engine):
+    def diagram_buttons(self, block, engine):
         """Buttons for the source of a diagram and for the drawing."""
         from .diagrams import export
+        from .parse.org import source_block
 
         if not self.ctx.mouse:
             return {}
-        ctx = self.ctx
+        ctx, text = self.ctx, block.text
         buttons = {"latex" if engine == "math" else engine: Button(clean(text), None)}
+        if engine != "math":
+            buttons["org"] = Button(clean(block.source or source_block(text, engine)), None)
         if ctx.caps.clipboard:
             for fmt in ("png", "svg"):
                 load = partial(lambda fmt: read_image(export(ctx, text, engine, fmt), fmt), fmt)

@@ -60,3 +60,13 @@ stages = ["adoc-html", "pandoc"]
 [pipelines]
 asciidoc = "adoc"
 ```
+
+## Org attachments
+
+Links such as `[[attachment:plot.png]]` show as images. The folder is found as Emacs does, from
+the `ID` or `DIR` property of the entry or one above it. If you changed `org-attach-id-dir`
+(formerly `org-attach-directory`), tell pager:
+
+```sh
+pager config set org.attach_dir ~/org/attach
+```
