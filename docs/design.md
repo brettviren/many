@@ -75,7 +75,7 @@ hash of the content and all parameters. Old entries are removed when it grows to
 
 ## Emacs
 
-`emacs.py` starts a daemon with `emacs -Q` and our `elisp/pager-init.el`. Its socket is
+`emacs.py` starts a daemon with `emacs -Q` and our `elisp/many-init.el`. Its socket is
 in the user's private runtime directory and its name holds a hash of the elisp, so a new
 version gets a new daemon. It reads none of the user's Emacs files.
 
@@ -88,4 +88,4 @@ escape and without a project's `latexmkrc`. PlantUML runs in its sandbox profile
 ## Startup time
 
 Modules import heavy dependencies inside functions. Check with
-`python -X importtime -m pager --print FILE`.
+`python -X importtime -m many --print FILE`.

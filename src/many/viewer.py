@@ -1602,7 +1602,7 @@ class Viewer:
         self.row_cache.clear()
         self.current = self.selection = None
 
-    # Commands given at start, as in "pager +/word file"
+    # Commands given at start, as in "many +/word file"
 
     def start_command(self, text):
         """Run a command in the style of less, such as "G", "100" or "/word"."""

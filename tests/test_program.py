@@ -172,7 +172,7 @@ def test_content_can_not_drive_the_terminal(pager, tmp_path):
 
 def run(*args, input=b"", **env):
     return subprocess.run(
-        [sys.executable, "-m", "pager", *map(str, args)], input=input, capture_output=True, env={**os.environ, **env}
+        [sys.executable, "-m", "many", *map(str, args)], input=input, capture_output=True, env={**os.environ, **env}
     )
 
 
@@ -325,7 +325,7 @@ def test_status_of_binary_content(pager, tmp_path):
 
 
 def test_short_help_everywhere():
-    from pager.cli import main
+    from many.cli import main
 
     def commands(group, *path):
         yield path

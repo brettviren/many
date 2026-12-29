@@ -3,14 +3,14 @@ import tomllib
 import pytest
 from click.testing import CliRunner
 
-from pager import cli, config
-from pager.errors import PagerError
-from pager.keys import COMMANDS, Keymap, normalize
-from pager.theme import Theme, available
+from many import cli, config
+from many.errors import PagerError
+from many.keys import COMMANDS, Keymap, normalize
+from many.theme import Theme, available
 
 
 def write(tmp_path, name, text):
-    folder = tmp_path / "config" / "pager"
+    folder = tmp_path / "config" / "many"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_text(text)
 
@@ -47,7 +47,7 @@ def test_set_and_unset_keep_comments(tmp_path):
     assert run("set", "document.max_width", "70").exit_code == 0
     run("set", "keys.C-x", "quit")
     run("set", "theme.variant", "dark")
-    text = (tmp_path / "config" / "pager" / "config.toml").read_text()
+    text = (tmp_path / "config" / "many" / "config.toml").read_text()
     assert "# mine" in text and "# nice" in text
     assert tomllib.loads(text) == {
         "theme": {"name": "ansi", "variant": "dark"},
@@ -98,7 +98,7 @@ def test_completion_lists_dynamic_words(monkeypatch):
     def complete(words, incomplete):
         from click.shell_completion import ShellComplete
 
-        return [i.value for i in ShellComplete(cli.main, {}, "pager", "X").get_completions(words, incomplete)]
+        return [i.value for i in ShellComplete(cli.main, {}, "many", "X").get_completions(words, incomplete)]
 
     assert "gruvbox" in complete(["--theme"], "")
     assert "config" in complete([], "co")

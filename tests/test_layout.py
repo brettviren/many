@@ -1,11 +1,11 @@
 import pytest
 
-from pager.images import smart_size, svg_size
-from pager.layout import COPY_BUTTON, _share, layout, math_text
-from pager.lines import Span, cut_rows, fill_end, parse_scale
-from pager.parse import markdown, org
-from pager.style import PLAIN
-from pager.term import cells, character_at
+from many.images import smart_size, svg_size
+from many.layout import COPY_BUTTON, _share, layout, math_text
+from many.lines import Span, cut_rows, fill_end, parse_scale
+from many.parse import markdown, org
+from many.style import PLAIN
+from many.term import cells, character_at
 
 
 def view(ctx, text, parse=markdown.parse, **kw):
@@ -53,8 +53,8 @@ def test_diagram_modes(ctx, monkeypatch):
     ctx.caps.graphics = True
     job = type("Job", (), {"path": "d.svg", "error": None})()
     monkeypatch.setattr(ctx, "diagram", lambda *a: job)
-    monkeypatch.setattr("pager.layout.probe", lambda p: (100, 50, "svg"))
-    monkeypatch.setattr("pager.layout._mtime", lambda p: 0)
+    monkeypatch.setattr("many.layout.probe", lambda p: (100, 50, "svg"))
+    monkeypatch.setattr("many.layout._mtime", lambda p: 0)
     assert [bool(x.image) for x in view(ctx, text).lines] == [True]
     assert not any(x.image for x in view(ctx, text, diagram_mode="code").lines)
     both = view(ctx, text, diagram_mode="both").lines

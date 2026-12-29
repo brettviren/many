@@ -6,7 +6,7 @@ import os
 def _xdg(var, default):
     value = os.environ.get(var, "")
     base = value if os.path.isabs(value) else os.path.join(os.path.expanduser("~"), default)
-    return os.path.join(base, "pager")
+    return os.path.join(base, "many")
 
 
 def config_dir():
@@ -24,7 +24,7 @@ def state_dir():
 def runtime_dir():
     base = os.environ.get("XDG_RUNTIME_DIR", "")
     if os.path.isabs(base) and os.path.isdir(base):
-        return os.path.join(base, "pager")
+        return os.path.join(base, "many")
     return os.path.join(state_dir(), "run")
 
 

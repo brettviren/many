@@ -12,7 +12,7 @@ Each needs its program: `dot`, `mmdr`, `plantuml` or LaTeX. If yours has another
 or needs options, set the command:
 
 ```sh
-pager config set diagram.plantuml '["java", "-jar", "/opt/plantuml.jar"]'
+many config set diagram.plantuml '["java", "-jar", "/opt/plantuml.jar"]'
 ```
 
 ## Mermaid

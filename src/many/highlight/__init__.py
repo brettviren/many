@@ -1,7 +1,7 @@
 """Syntax highlighting.
 
 Engines turn source text into lines of ``[token, text]`` pairs, where tokens
-are the names that themes style (see `pager.theme`).  Results do not depend on
+are the names that themes style (see `many.theme`).  Results do not depend on
 a theme, so they can be cached.  External engines write ANSI text instead, and
 their lines hold one ``["ansi", text]`` pair.
 """

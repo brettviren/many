@@ -169,11 +169,11 @@ def view_files(cfg, paths, opts):
             else:
                 sources.append(Source(path))
         except PagerError as err:
-            print(f"pager: {err}", file=sys.stderr)
+            print(f"many: {err}", file=sys.stderr)
             status = 1
     if not sources:
         if not paths:
-            raise PagerError("no file given and standard input is a terminal; see pager --help")
+            raise PagerError("no file given and standard input is a terminal; see many --help")
         return status
 
     is_terminal = sys.stdout.isatty()
@@ -278,9 +278,9 @@ def print_only(cfg, cache, sources, opts, mode, caps, status, ctx=None, states=N
             view = layout(content, ctx) if isinstance(content, Document) else content
             print_lines(ctx, view, mode, write)
         except PagerError as err:
-            print(f"pager: {state.source.name}: {err}", file=sys.stderr)
+            print(f"many: {state.source.name}: {err}", file=sys.stderr)
             status = 1
         for text in ctx.take_warnings():
-            print(f"pager: {text}", file=sys.stderr)
+            print(f"many: {text}", file=sys.stderr)
     sys.stdout.flush()
     return status

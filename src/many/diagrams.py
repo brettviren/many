@@ -183,7 +183,7 @@ def _math(ctx, text, command, out, fmt, dark, ink, timeout):
     from .tools import run
 
     engine = ctx.cfg["typeset.pdf_engine"]
-    with tempfile.TemporaryDirectory(prefix="pager-math-") as temp:
+    with tempfile.TemporaryDirectory(prefix="many-math-") as temp:
         with open(os.path.join(temp, "m.tex"), "w") as fp:
             fp.write(_MATH % ((ink or "#000000").lstrip("#").upper(), math_body(text)))
         command = [engine, "-no-shell-escape", "-interaction=batchmode", "-halt-on-error", "m.tex"]

@@ -1,9 +1,9 @@
-;;; pager-init.el --- private Emacs for the pager program  -*- lexical-binding: t; -*-
+;;; many-init.el --- private Emacs for the `many' program  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2026 Brett Viren
 ;; SPDX-License-Identifier: GPL-3.0-or-later
 
-;; Loaded by the daemon that `pager' starts with "emacs -Q".  It does not read
+;; Loaded by the daemon that `many' starts with "emacs -Q".  It does not read
 ;; the user's Emacs configuration.  Input may come from anywhere, so nothing
 ;; here evaluates code found in the files being viewed.
 
@@ -25,19 +25,19 @@
       treesit-font-lock-level 4
       gc-cons-threshold (* 64 1024 1024))
 
-(defvar pager-idle-timeout 3600
+(defvar many-idle-timeout 3600
   "Seconds without a request after which the daemon exits, or 0 for never.")
 
-(defvar pager--last-use (float-time))
+(defvar many--last-use (float-time))
 
 (run-with-timer 60 60
                 (lambda ()
-                  (when (and (> pager-idle-timeout 0)
-                             (> (- (float-time) pager--last-use) pager-idle-timeout))
-                    (pager-quit))))
+                  (when (and (> many-idle-timeout 0)
+                             (> (- (float-time) many--last-use) many-idle-timeout))
+                    (many-quit))))
 
 ;; Keep all state apart from that of the user's own Emacs.
-(let ((folder (expand-file-name "pager/emacs/" (or (getenv "XDG_STATE_HOME") "~/.local/state"))))
+(let ((folder (expand-file-name "many/emacs/" (or (getenv "XDG_STATE_HOME") "~/.local/state"))))
   (make-directory folder t)
   (setq user-emacs-directory folder))
 
@@ -48,7 +48,7 @@
       org-persist-directory (expand-file-name "org-persist" user-emacs-directory)
       org-id-track-globally nil)
 
-(defun pager-quit ()
+(defun many-quit ()
   "Exit without the hooks of packages, which may write files or ask."
   (run-with-timer 0 nil
                   (lambda ()
@@ -61,7 +61,7 @@
 
 ;;; Highlighting
 
-(defconst pager--faces
+(defconst many--faces
   '((font-lock-comment-face . "comment")
     (font-lock-comment-delimiter-face . "comment")
     (font-lock-doc-face . "string.doc")
@@ -130,9 +130,9 @@
     (makefile-targets . "function")
     (font-latex-sedate-face . "keyword")
     (tex-verbatim . "string"))
-  "Token names understood by pager's themes for Emacs faces.")
+  "Token names understood by the themes of `many' for Emacs faces.")
 
-(defconst pager--modes
+(defconst many--modes
   '(("bash" . sh-mode) ("zsh" . sh-mode) ("cpp" . c++-mode) ("c" . c-mode)
     ("elisp" . emacs-lisp-mode) ("common-lisp" . lisp-mode) ("tex" . latex-mode)
     ("ini" . conf-unix-mode) ("toml" . conf-toml-mode) ("make" . makefile-gmake-mode)
@@ -142,29 +142,29 @@
     ("typescript" . typescript-ts-mode) ("yaml" . yaml-ts-mode) ("lua" . lua-mode))
   "Major modes for language names that differ from the name of the mode.")
 
-(defun pager--mode (lang)
+(defun many--mode (lang)
   "Return a usable major mode for LANG or nil."
   (cl-find-if (lambda (mode) (and mode (fboundp mode)))
-              (list (cdr (assoc lang pager--modes))
+              (list (cdr (assoc lang many--modes))
                     (intern (concat lang "-mode"))
                     (intern (concat lang "-ts-mode")))))
 
-(defun pager--token (face)
+(defun many--token (face)
   "Return the token name for the value FACE of a face property."
   (cond
    ((null face) nil)
    ((symbolp face)
-    (or (cdr (assq face pager--faces))
+    (or (cdr (assq face many--faces))
         (and (facep face)
              (let ((parent (face-attribute face :inherit nil nil)))
-               (and parent (not (eq parent 'unspecified)) (pager--token parent))))))
-   ((keywordp (car-safe face)) (pager--token (plist-get face :inherit)))
-   ((consp face) (cl-some #'pager--token face))))
+               (and parent (not (eq parent 'unspecified)) (many--token parent))))))
+   ((keywordp (car-safe face)) (many--token (plist-get face :inherit)))
+   ((consp face) (cl-some #'many--token face))))
 
-(defun pager-highlight (in out lang)
+(defun many-highlight (in out lang)
   "Write the tokens of file IN, in language LANG, as JSON to file OUT."
-  (setq pager--last-use (float-time))
-  (let ((mode (pager--mode lang))
+  (setq many--last-use (float-time))
+  (let ((mode (many--mode lang))
         (coding-system-for-read 'utf-8-unix)
         (coding-system-for-write 'utf-8-unix))
     (unless mode (error "Emacs has no mode for %s" lang))
@@ -176,7 +176,7 @@
       (let ((pos (point-min)) line lines)
         (while (< pos (point-max))
           (let* ((next (next-single-property-change pos 'face nil (point-max)))
-                 (name (or (pager--token (get-text-property pos 'face)) "text"))
+                 (name (or (many--token (get-text-property pos 'face)) "text"))
                  (parts (split-string (buffer-substring-no-properties pos next) "\n")))
             (unless (string-empty-p (car parts))
               (push (vector name (car parts)) line))
@@ -194,7 +194,7 @@
 ;;; Org export
 
 ;; Org evaluates macros written as "(eval ...)" without asking.
-(defun pager--disarm-macros (macros)
+(defun many--disarm-macros (macros)
   "Replace those of MACROS that would evaluate code found in the file."
   (mapcar (lambda (macro)
             (if (and (stringp (cdr macro))
@@ -204,7 +204,7 @@
           macros))
 
 (with-eval-after-load 'org-macro
-  (advice-add 'org-macro--collect-macros :filter-return #'pager--disarm-macros))
+  (advice-add 'org-macro--collect-macros :filter-return #'many--disarm-macros))
 
 (defvar org-export-use-babel)
 (defvar org-confirm-babel-evaluate)
@@ -218,7 +218,7 @@
 (defvar org-html-with-latex)
 (defvar org-latex-src-block-backend)
 
-(defun pager--define-environments (text)
+(defun many--define-environments (text)
   "Return the LaTeX TEXT with fallbacks for the environments of special blocks."
   (let (names (start 0))
     (while (string-match "^\\\\begin{\\([a-z]+\\)}" text start)
@@ -234,10 +234,10 @@
       "\\begin{document}\n")
      text)))
 
-(defun pager-export (in out backend folder)
+(defun many-export (in out backend folder)
   "Export the org file IN to file OUT using BACKEND, \"html\" or \"latex\".
 Relative names in the file are relative to FOLDER."
-  (setq pager--last-use (float-time))
+  (setq many--last-use (float-time))
   (require 'org)
   (require 'ox)
   (require (intern (concat "ox-" backend)))
@@ -261,9 +261,9 @@ Relative names in the file are relative to FOLDER."
       (delay-mode-hooks (org-mode))
       (setq text (org-export-as (intern backend))))
     (when (string= backend "latex")
-      (setq text (pager--define-environments text)))
+      (setq text (many--define-environments text)))
     (with-temp-file out (insert text)))
   t)
 
-(provide 'pager-init)
-;;; pager-init.el ends here
+(provide 'many-init)
+;;; many-init.el ends here

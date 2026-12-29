@@ -163,7 +163,7 @@ def _ignored_options(command):
     "--pipeline",
     metavar="NAME",
     shell_complete=complete_with(_all_pipelines),
-    help="Pipeline to render with. See `pager info FILE`.",
+    help="Pipeline to render with. See `many info FILE`.",
 )
 @click.option("-T", "--typeset", is_flag=True, help="Typeset to PDF and show its pages.")
 @click.option("--theme", metavar="NAME", shell_complete=complete_with(_themes), help="Color theme.")
@@ -268,7 +268,7 @@ def completions(shell):
     cls = get_completion_class(shell)
     if cls is None:
         raise PagerError(f"no completion for {shell}; choose bash, zsh or fish")
-    click.echo(cls(main, {}, "pager", "_PAGER_COMPLETE").source())
+    click.echo(cls(main, {}, "many", "_MANY_COMPLETE").source())
 
 
 # Configuration
@@ -451,7 +451,7 @@ def config_edit(host):
 @config_.command("path")
 def config_path():
     """List configuration files in the order that they are read."""
-    for path in (config.main_file(), *([] if os.environ.get("PAGER_CONFIG") else config.host_files())):
+    for path in (config.main_file(), *([] if os.environ.get("MANY_CONFIG") else config.host_files())):
         click.echo(path + ("" if os.path.exists(path) else "  (absent)"))
 
 
@@ -627,13 +627,13 @@ def expand(args):
 def run(args):
     """Run the program, returning its exit status."""
     try:
-        if "_PAGER_COMPLETE" not in os.environ:
+        if "_MANY_COMPLETE" not in os.environ:
             named = bool(args) and (args[0] in main.commands or args[0] in (*_HELP, "--version"))
             if not named:
                 args = ["view", *less_flags(os.environ.get("LESS", "")), *expand(args)]
-        return main(args=args, prog_name="pager", standalone_mode=False) or 0
+        return main(args=args, prog_name="many", standalone_mode=False) or 0
     except PagerError as err:
-        print(f"pager: {err}", file=sys.stderr)
+        print(f"many: {err}", file=sys.stderr)
         return 2
     except click.ClickException as err:
         err.show()

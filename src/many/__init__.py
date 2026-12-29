@@ -1,4 +1,4 @@
-"""pager - a less-like pager with rich rendering.
+"""many - a less-like pager with rich rendering.
 
 Copyright (C) 2026 Brett Viren.  SPDX-License-Identifier: GPL-3.0-or-later
 

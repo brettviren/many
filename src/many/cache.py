@@ -48,7 +48,7 @@ class Cache:
         if self._temp is None:
             import tempfile
 
-            self._temp = tempfile.TemporaryDirectory(prefix="pager-")
+            self._temp = tempfile.TemporaryDirectory(prefix="many-")
         return self._temp.name
 
     def _db(self):

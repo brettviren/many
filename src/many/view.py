@@ -1,7 +1,7 @@
 """Views: the sequences of display lines that the viewer scrolls through.
 
 `TextView` styles lines when they are painted, so size and speed of the input
-matter little.  `DocView` holds lines that `pager.layout` made in advance.
+matter little.  `DocView` holds lines that `many.layout` made in advance.
 """
 
 import os

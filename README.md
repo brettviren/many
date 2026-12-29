@@ -1,15 +1,17 @@
-# pager
+# many
 
-A pager in the manner of `less` that renders documents, source code, images and
-diagrams in the terminal. It looks best in [kitty](https://sw.kovidgoyal.net/kitty/),
-where it uses the graphics and text sizing protocols, and works in other terminals
-with plainer output.
+*Even if less is more than most, sometimes you want many.*
+
+`many` is a terminal pager in the manner of `less` that renders documents, source code,
+images and diagrams. It looks best in [kitty](https://sw.kovidgoyal.net/kitty/), where it
+uses the graphics and text sizing protocols, and works in other terminals with plainer
+output.
 
 ```sh
-pager README.md            # rendered markdown; org, code, PDF, images ... too
-pager -T paper.org         # typeset to PDF and show the pages
-pager --watch notes.md     # refresh as the file is saved
-git log -p | pager         # stands in for less
+many README.md            # rendered markdown; org, code, PDF, images ... too
+many -T paper.org         # typeset to PDF and show the pages
+many --watch notes.md     # refresh as the file is saved
+git log -p | many         # stands in for less
 ```
 
 Press `h` for the key bindings, which follow `less` and Emacs.
@@ -19,15 +21,14 @@ Press `h` for the key bindings, which follow `less` and Emacs.
 With [uv](https://docs.astral.sh/uv/):
 
 ```sh
-uv tool install git+https://github.com/brettviren/pager
+uv tool install git+https://github.com/brettviren/many
 ```
 
 This needs Python 3.11 or newer. Other programs add features when present:
 `pandoc`, LaTeX, `rsvg-convert`, `pdftoppm`, `dot`, `mmdr`, `plantuml` and `emacs`.
-`pager config check` lists which were found.
+`many config check` lists which were found.
 
-Debian has a `pager` command of its own that usually runs `less`. Whichever comes
-first in your `PATH` is used, also by programs such as `man` that run `pager`.
+To have `man`, `git` and other programs use it, set `PAGER=many`.
 
 ## Features
 
@@ -61,7 +62,7 @@ first in your `PATH` is used, also by programs such as `man` that run `pager`.
 
 LaTeX and Typst show as highlighted source unless you ask for pages with `-T`. Images, pages
 and drawn diagrams need a terminal with the kitty graphics protocol. Some formats need a helper
-program, which `pager config check` lists. Files packed with gzip, bzip2 or xz are read directly.
+program, which `many config check` lists. Files packed with gzip, bzip2 or xz are read directly.
 
 ## More
 

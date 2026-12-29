@@ -4,8 +4,8 @@ import subprocess
 
 import pytest
 
-from pager.doc import Code, Heading, Image, Lines, List, Para, Quote, Rule, Run, Table, plain
-from pager.parse import markdown, org, pandoc
+from many.doc import Code, Heading, Image, Lines, List, Para, Quote, Rule, Run, Table, plain
+from many.parse import markdown, org, pandoc
 
 
 def kinds(document):
@@ -179,7 +179,7 @@ def test_pandoc():
 
 
 def test_remote_image_urls():
-    from pager.remote import document_urls, suffix_of
+    from many.remote import document_urls, suffix_of
 
     assert suffix_of("https://a.b/c.PNG?x=1#y") == ".png"
     assert suffix_of("https://a.b/c.png/view") is None and suffix_of("https://img.png") is None

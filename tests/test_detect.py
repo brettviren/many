@@ -2,8 +2,8 @@ import gzip
 
 import pytest
 
-from pager.detect import detect
-from pager.source import Source
+from many.detect import detect
+from many.source import Source
 
 
 def kind(tmp_path, name, content, **kw):

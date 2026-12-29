@@ -47,7 +47,7 @@ class Pager:
             fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
 
         self.proc = subprocess.Popen(
-            [sys.executable, "-m", "pager", *args],
+            [sys.executable, "-m", "many", *args],
             stdin=slave if stdin is None else stdin, stdout=slave, stderr=slave,
             preexec_fn=child, cwd=cwd, env={**os.environ, **(env or {})},
         )  # fmt: skip

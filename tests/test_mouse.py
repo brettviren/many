@@ -236,8 +236,8 @@ def test_diagram_buttons(pager, tmp_path, lang, program, text):
 
 
 def test_no_image_buttons_without_terminal_support(ctx, tmp_path):
-    from pager.layout import layout
-    from pager.parse import markdown
+    from many.layout import layout
+    from many.parse import markdown
 
     Image.new("RGB", (9, 9)).save(tmp_path / "i.png")
     ctx.mouse = ctx.caps.graphics = True

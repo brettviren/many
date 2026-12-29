@@ -1,15 +1,15 @@
 # Configure
 
-Everything has a default. Settings are read from `~/.config/pager/config.toml` and then
-`~/.config/pager/<hostname>.toml`.
+Everything has a default. Settings are read from `~/.config/many/config.toml` and then
+`~/.config/many/<hostname>.toml`.
 
 ```sh
-pager config explain            # describe all options
-pager config list --changed     # what you have set, and where
-pager config set theme.name gruvbox
-pager config set --host document.max_width 120
-pager config check              # find mistakes and missing programs
-pager --set theme.variant=light file.md   # for one run
+many config explain            # describe all options
+many config list --changed     # what you have set, and where
+many config set theme.name gruvbox
+many config set --host document.max_width 120
+many config check              # find mistakes and missing programs
+many --set theme.variant=light file.md   # for one run
 ```
 
 ## Keys
@@ -21,12 +21,12 @@ pager --set theme.variant=light file.md   # for one run
 "p" = ""            # unbind
 ```
 
-`pager config keys` lists the commands.
+`many config keys` lists the commands.
 
 ## Themes
 
-`pager config themes` lists them, and `M-t` tries them in turn. Your own go in
-`~/.config/pager/themes/NAME.toml`:
+`many config themes` lists them, and `M-t` tries them in turn. Your own go in
+`~/.config/many/themes/NAME.toml`:
 
 ```toml
 inherit = "default"
@@ -43,7 +43,7 @@ decorator = "italic teal"
 
 ## Pipelines
 
-`pager info FILE` shows the detected type and its pipelines. Add your own from commands:
+`many info FILE` shows the detected type and its pipelines. Add your own from commands:
 
 ```toml
 [types]
@@ -65,8 +65,8 @@ asciidoc = "adoc"
 
 Links such as `[[attachment:plot.png]]` show as images. The folder is found as Emacs does, from
 the `ID` or `DIR` property of the entry or one above it. If you changed `org-attach-id-dir`
-(formerly `org-attach-directory`), tell pager:
+(formerly `org-attach-directory`), tell `many`:
 
 ```sh
-pager config set org.attach_dir ~/org/attach
+many config set org.attach_dir ~/org/attach
 ```

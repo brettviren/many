@@ -1,9 +1,9 @@
 import pytest
 
-from pager.lines import Line, Span
-from pager.search import Search
-from pager.style import PLAIN
-from pager.view import DocView
+from many.lines import Line, Span
+from many.search import Search
+from many.style import PLAIN
+from many.view import DocView
 
 
 def doc(*lines):

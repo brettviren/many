@@ -10,7 +10,7 @@ def private_folders(tmp_path, monkeypatch):
         monkeypatch.setenv(f"XDG_{var}_HOME", str(tmp_path / var.lower()))
     # Socket paths are short, so this can not be below tmp_path.
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    for var in ("LESS", "NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "PAGER_CONFIG", "SSH_CONNECTION", "LINES", "COLUMNS"):
+    for var in ("LESS", "NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "MANY_CONFIG", "SSH_CONNECTION", "LINES", "COLUMNS"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("TERM", "xterm-kitty")
     monkeypatch.setenv("COLORTERM", "truecolor")
@@ -18,10 +18,10 @@ def private_folders(tmp_path, monkeypatch):
 
 @pytest.fixture
 def ctx():
-    from pager.cache import Cache
-    from pager.config import Config
-    from pager.context import Context
-    from pager.term import Caps
+    from many.cache import Cache
+    from many.config import Config
+    from many.context import Context
+    from many.term import Caps
 
     made = Context(Config(), Cache(), Caps())
     made.cols, made.rows = 60, 24
@@ -44,4 +44,4 @@ def pager(tmp_path):
         p.close()
 
 
-os.environ.pop("PAGER_CONFIG", None)
+os.environ.pop("MANY_CONFIG", None)

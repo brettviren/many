@@ -1,5 +1,5 @@
 ---
-title: A tour of pager
+title: A tour of the many pager
 author: Example
 ---
 
@@ -55,7 +55,7 @@ class Point:
 ```
 
 ```bash
-for f in *.md; do echo "viewing $f"; pager "$f"; done
+for f in *.md; do echo "viewing $f"; many "$f"; done
 ```
 
 ## Diagrams

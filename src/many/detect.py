@@ -7,7 +7,7 @@ from fnmatch import fnmatch
 
 
 # name: the type that selects a pipeline.  lang: language for highlighting.
-# why: explanation shown by `pager info`.
+# why: explanation shown by `many info`.
 class FileType(namedtuple("FileType", "name lang why", defaults=(None, ""))):
     __slots__ = ()
 

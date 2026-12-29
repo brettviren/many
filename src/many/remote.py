@@ -37,7 +37,7 @@ def image_urls(runs):
 
 
 def document_urls(blocks):
-    """Remote images of a document that `pager.layout` has a place for."""
+    """Remote images of a document that `many.layout` has a place for."""
     from .doc import Heading, List, Para, Quote, Table
 
     found = {}
@@ -70,7 +70,7 @@ def fetch(cache, url, timeout):
 
         name = url.partition("?")[0].rpartition("/")[2]
         # Documents often hold spaces and other characters that need escapes.
-        request = Request(quote(url, safe="%/:=&?~#+!$,;'@()*[]"), headers={"User-Agent": "pager"})
+        request = Request(quote(url, safe="%/:=&?~#+!$,;'@()*[]"), headers={"User-Agent": "many"})
         try:
             with urlopen(request, timeout=timeout) as reply:
                 data = reply.read(_MAX_BYTES + 1)

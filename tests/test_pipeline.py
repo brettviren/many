@@ -2,12 +2,12 @@ import shutil
 
 import pytest
 
-from pager import pipeline
-from pager.config import Config
-from pager.detect import detect
-from pager.doc import Document
-from pager.errors import PagerError
-from pager.source import Source
+from many import pipeline
+from many.config import Config
+from many.detect import detect
+from many.doc import Document
+from many.errors import PagerError
+from many.source import Source
 
 
 def render(ctx, path, wanted=None):
@@ -89,7 +89,7 @@ def test_mermaid(ctx, theme):
 def test_mermaid_with_the_options_of_mmdc(ctx, monkeypatch):
     seen = []
     monkeypatch.setattr(
-        "pager.tools.run", lambda command, *a, **kw: seen.extend(command) or open(seen[seen.index("-o") + 1], "w")
+        "many.tools.run", lambda command, *a, **kw: seen.extend(command) or open(seen[seen.index("-o") + 1], "w")
     )
     ctx.cfg.set("diagram.mermaid", ["npx", "mmdc"])
     ctx.diagram("graph LR\n A --> B", "mermaid")

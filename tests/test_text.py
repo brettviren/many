@@ -1,9 +1,9 @@
 import pytest
 
-from pager import ansi
-from pager.lines import Scale, Span, expand_tabs, highlight_spans, parse_scale, scaled_chunks, split_rows
-from pager.style import BOLD, PLAIN, UNDERLINE, parse_style, sgr
-from pager.width import clean, clusters, cut, text_width
+from many import ansi
+from many.lines import Scale, Span, expand_tabs, highlight_spans, parse_scale, scaled_chunks, split_rows
+from many.style import BOLD, PLAIN, UNDERLINE, parse_style, sgr
+from many.width import clean, clusters, cut, text_width
 
 
 @pytest.mark.parametrize(

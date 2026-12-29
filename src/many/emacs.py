@@ -1,4 +1,4 @@
-"""A private Emacs daemon, shared by all pager processes of one user."""
+"""A private Emacs daemon, shared by all `many` processes of one user."""
 
 import json
 import os
@@ -7,7 +7,7 @@ import time
 from . import paths
 from .errors import ToolError
 
-_INIT = paths.package_file("elisp", "pager-init.el")
+_INIT = paths.package_file("elisp", "many-init.el")
 
 
 def version_key():
@@ -80,7 +80,7 @@ class Client:
             if self.running():
                 return False
             command = [self.cfg["emacs.command"], "-Q", f"--daemon={self.socket}", "-l", _INIT]
-            command += ["--eval", f"(setq pager-idle-timeout {int(self.cfg['emacs.idle_timeout'])})"]
+            command += ["--eval", f"(setq many-idle-timeout {int(self.cfg['emacs.idle_timeout'])})"]
             # A daemon holding our output pipes open would keep us waiting.
             script = 'log=$1; shift; "$@" >"$log" 2>&1 </dev/null || { tail -n 3 "$log" >&2; exit 1; }'
             run(["sh", "-c", script, "sh", self.socket + ".log", *command], timeout=60, cwd="/", env={"TERM": "dumb"})
@@ -98,7 +98,7 @@ class Client:
         import tempfile
 
         self.start()
-        with tempfile.TemporaryDirectory(prefix="pager-emacs-") as folder:
+        with tempfile.TemporaryDirectory(prefix="many-emacs-") as folder:
             src, dst = os.path.join(folder, "in"), os.path.join(folder, "out")
             with open(src, "w", encoding="utf-8", errors="replace", newline="") as fp:
                 fp.write(text)
@@ -107,12 +107,12 @@ class Client:
                 return fp.read()
 
     def highlight(self, text, lang):
-        lines = json.loads(self.call("pager-highlight", text, lang))
+        lines = json.loads(self.call("many-highlight", text, lang))
         want = text.count("\n") + 1
         return lines[:want] + [[]] * (want - len(lines))
 
     def export(self, text, backend, out, folder):
-        data = self.call("pager-export", text, backend, folder)
+        data = self.call("many-export", text, backend, folder)
         with open(out, "wb") as fp:
             fp.write(data)
 
@@ -124,7 +124,7 @@ def stop(cfg):
     found = daemons()
     for path in found:
         try:
-            run(["emacsclient", "-s", path, "-e", "(pager-quit)"], timeout=10)
+            run(["emacsclient", "-s", path, "-e", "(many-quit)"], timeout=10)
         except ToolError:
             pass  # it may exit before it replies
     end = time.monotonic() + 10

@@ -27,7 +27,7 @@ OPTIONS = {
     "quit_if_one_screen": Opt(False, "Print and exit when content fits the screen (less -F)."),
     "watch": Opt(False, "Refresh the view when the file changes."),
     "watch_interval": Opt(0.3, "Seconds between checks for file changes in watch mode."),
-    "theme.name": Opt("default", "Color theme. See `pager config themes`."),
+    "theme.name": Opt("default", "Color theme. See `many config themes`."),
     "theme.variant": Opt(
         "auto", "Theme variant. Auto asks the terminal for its background.", ("auto", "dark", "light")
     ),
@@ -204,8 +204,8 @@ class Config:
 
 
 def main_file():
-    """The configuration file that `pager config set` changes by default."""
-    return os.environ.get("PAGER_CONFIG") or os.path.join(paths.config_dir(), "config.toml")
+    """The configuration file that `many config set` changes by default."""
+    return os.environ.get("MANY_CONFIG") or os.path.join(paths.config_dir(), "config.toml")
 
 
 def host_files():
@@ -222,7 +222,7 @@ def load(file=None, use_files=True, overrides=()):
     if file:
         cfg.load(file)
     elif use_files:
-        if os.environ.get("PAGER_CONFIG"):
+        if os.environ.get("MANY_CONFIG"):
             cfg.load(main_file())
         else:
             for path in (main_file(), *host_files()):
