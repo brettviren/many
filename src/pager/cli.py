@@ -11,7 +11,8 @@ from .errors import PagerError
 
 # less options with no meaning here.  Those in the second set take a value.
 _IGNORED = "aABcCdeEfgGJKLmMnqQrRuUwW"
-_IGNORED_ARG = "bhjkoOyz"
+_IGNORED_ARG = "bjkoOyz"
+_HELP = ("-h", "--help")  # unlike less, where -h takes a number
 
 
 def complete_with(function):
@@ -85,7 +86,7 @@ class DefaultGroup(click.Group):
     """A group whose arguments mean `view` unless they begin with a command."""
 
     def parse_args(self, ctx, args):
-        own = {"--help", "--version"}
+        own = {*_HELP, "--version"}
         if args and args[0] not in self.commands and args[0] not in own:
             args = ["view", *args]
         elif not args and not ctx.resilient_parsing:
@@ -106,7 +107,7 @@ class DefaultGroup(click.Group):
 
     def format_help(self, ctx, formatter):
         view = self.commands["view"]
-        view.format_help(click.Context(view, info_name=ctx.info_name), formatter)
+        view.format_help(click.Context(view, info_name=ctx.info_name, help_option_names=_HELP), formatter)
         self.format_commands(ctx, formatter)
 
     def format_commands(self, ctx, formatter):
@@ -117,7 +118,8 @@ class DefaultGroup(click.Group):
         formatter.write_text("To view a file that has the name of a command, write it as ./NAME.")
 
 
-@click.group(cls=DefaultGroup, invoke_without_command=True)
+# Commands inherit the names of the help option.
+@click.group(cls=DefaultGroup, invoke_without_command=True, context_settings={"help_option_names": _HELP})
 @click.version_option(__version__)
 def main():
     """View files."""
@@ -626,7 +628,7 @@ def run(args):
     """Run the program, returning its exit status."""
     try:
         if "_PAGER_COMPLETE" not in os.environ:
-            named = bool(args) and (args[0] in main.commands or args[0] in ("--help", "--version"))
+            named = bool(args) and (args[0] in main.commands or args[0] in (*_HELP, "--version"))
             if not named:
                 args = ["view", *less_flags(os.environ.get("LESS", "")), *expand(args)]
         return main(args=args, prog_name="pager", standalone_mode=False) or 0

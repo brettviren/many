@@ -322,3 +322,29 @@ def test_status_learns_the_total_of_a_long_file(pager, tmp_path):
 def test_status_of_binary_content(pager, tmp_path):
     (tmp_path / "b.bin").write_bytes(bytes(range(256)) * 10)
     pager("b.bin").wait("1/160  0%").press("G").wait("END")
+
+
+def test_short_help_everywhere():
+    from pager.cli import main
+
+    def commands(group, *path):
+        yield path
+        for name, command in getattr(group, "commands", {}).items():
+            yield from commands(command, *path, name)
+
+    from click.testing import CliRunner
+
+    found = list(commands(main))
+    assert ("config", "set") in found and ("view",) in found
+    for path in found:
+        short, long = (CliRunner().invoke(main, [*path, option]) for option in ("-h", "--help"))
+        assert short.exit_code == 0 and "-h, --help" in short.output, path
+        assert short.output == long.output
+
+
+def test_short_help_from_the_shell(tmp_path):
+    for args in (["-h"], [numbers(tmp_path), "-h"], ["-S", "-h"]):
+        result = run(*args)
+        assert result.returncode == 0 and b"-h, --help" in result.stdout
+    # In LESS it keeps the meaning that less gives it.
+    assert run("--print", numbers(tmp_path, 2), LESS="-h5 -R").stdout == b"line 1\nline 2\n"
