@@ -210,10 +210,15 @@ class _Reader:
         return out
 
     def image_path(self, src):
-        """Local path of an image, or None for one that would need fetching."""
+        """Path of an image, or its URL if the document has one, or None if `src` is a URL."""
         import os
         from urllib.parse import unquote
 
+        from ..remote import is_remote, resolve
+
+        if is_remote(self.folder):
+            url = resolve(self.folder, src)
+            return url if is_remote(url) else None
         if src.startswith("file://"):
             src = src[7:]
         elif re.match(r"[a-zA-Z][\w+.-]*:", src):

@@ -12,8 +12,9 @@ digraph {
 }
 ```
 
-1. `source.py` reads a file or a stream, only as far as asked.
-2. `detect.py` names the type from the file name, then from the content.
+1. `source.py` reads a file or a stream, only as far as asked. The content of a URL is kept in memory.
+2. `detect.py` names the type from the file name, then from the content. For a URL, what the
+   server says decides if the name does not, and tells a web page about a file from the file.
 3. `pipeline.py` picks a pipeline for the type and runs its stages.
 4. The result is a `Document` (`doc.py`) or a `TextView` (`view.py`).
 5. `layout.py` turns a `Document` into display lines for the current width.
@@ -82,7 +83,8 @@ version gets a new daemon. It reads none of the user's Emacs files.
 ## Untrusted content
 
 Files are only data. Control characters are shown, not sent. Remote images are
-fetched only when the user presses `D`. Org source blocks and evaluating macros are not run. LaTeX runs without shell
+fetched only when the user presses `D`. Relative links and images of a document from a URL
+resolve against that URL (`Context.base`), never to local files. Org source blocks and evaluating macros are not run. LaTeX runs without shell
 escape and without a project's `latexmkrc`. PlantUML runs in its sandbox profile.
 
 ## Startup time

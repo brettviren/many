@@ -192,7 +192,7 @@ def _ignored_options(command):
 @_config_options
 @_ignored_options
 def view(files, **o):
-    """View FILES, or standard input.
+    """View FILES, which may be URLs, or standard input.
 
     Formats such as markdown, org and source code are detected and rendered.
     Common options of less are accepted, as are +G, +NUMBER and +/PATTERN to
@@ -238,11 +238,11 @@ def info(files, config_file, no_config, overrides):
     """Explain the detected type and the pipelines of FILES."""
     from .detect import detect
     from .pipeline import find_stage, missing, pipelines
-    from .source import Source
+    from .source import open_source
 
     cfg = config.load(config_file, not no_config, overrides)
     for path in files:
-        source = Source(path) if path != "-" else Source(fd=0)
+        source = open_source(path, cfg["url.timeout"])
         kind = detect(source, None, cfg.table("types"))
         click.echo(f"{path}: {kind.key}")
         click.echo(f"  because: {kind.why}")

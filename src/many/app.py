@@ -8,7 +8,7 @@ from .cache import Cache
 from .context import Context
 from .detect import detect
 from .errors import PagerError
-from .source import Source
+from .source import open_source
 
 
 class Options:
@@ -35,7 +35,7 @@ class Job:
         self.ctx, self.state = ctx, state
         kind = state.filetype
         ctx.filetype = kind
-        ctx.folder = state.source.folder
+        ctx.folder, ctx.base = state.source.folder, state.source.base
         self.name, self.stages = pipeline.choose(ctx, kind.key, state.wanted)
         self.slow = any(s.slow for s in self.stages)
 
@@ -66,6 +66,9 @@ def copy_through(sources):
     """Behave as cat when output is not a terminal, like less."""
     out = sys.stdout.buffer
     for source in sources:
+        if source.url:
+            out.write(source.body)
+            continue
         head, fd = source.take_stream() if not source.path else (None, None)
         if source.path:
             with open(source.path, "rb") as fp:
@@ -164,10 +167,7 @@ def view_files(cfg, paths, opts):
     sources = []
     for path in paths or (["-"] if not sys.stdin.isatty() else []):
         try:
-            if path == "-":
-                sources.append(Source(fd=0))
-            else:
-                sources.append(Source(path))
+            sources.append(open_source(path, cfg["url.timeout"]))
         except PagerError as err:
             print(f"many: {err}", file=sys.stderr)
             status = 1

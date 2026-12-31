@@ -26,14 +26,17 @@ many = "many.__main__:main"
 dev = ["pyte>=0.8", "pytest>=8", "pytest-xdist>=3", "ruff>=0.6"]
 
 [build-system]
-requires = ["hatchling"]
+# Click is for scripts/man.py, which reads the options from the program.
+requires = ["hatchling", "click>=8.4.2"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/many"]
 
-# Runs hatch_build.py, which makes the HTML pages in docs/.
+# Both run hatch_build.py.  It makes the HTML pages in docs/ for the sdist and
+# the manual page for the wheel.
 [tool.hatch.build.targets.sdist.hooks.custom]
+[tool.hatch.build.targets.wheel.hooks.custom]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

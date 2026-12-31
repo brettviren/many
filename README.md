@@ -13,6 +13,7 @@ output.
 many README.md            # rendered markdown; org, code, PDF, images ... too
 many -T paper.org         # typeset to PDF and show the pages
 many --watch notes.md     # refresh as the file is saved
+many https://example.com/ # a web page, or a URL of any other format
 git log -p | many         # stands in for less
 ```
 
@@ -32,6 +33,13 @@ This needs Python 3.11 or newer. Other programs add features when present:
 `pandoc`, LaTeX, `rsvg-convert`, `pdftoppm`, `dot`, `mmdr`, `plantuml` and `emacs`.
 `many config check` lists which were found.
 
+The manual page is installed too, but `uv` leaves it where `man` does not look. To use `man many`:
+
+```sh
+mkdir -p ~/.local/share/man/man1
+ln -s "$(uv tool dir)/many/share/man/man1/many.1" ~/.local/share/man/man1/
+```
+
 To have `man`, `git` and other programs use it, set `PAGER=many`.
 
 ## Features
@@ -39,6 +47,7 @@ To have `man`, `git` and other programs use it, set `PAGER=many`.
 - **Mostly a drop-in replacement for `less`**: its keys and common options, `LESS`, and
   input from a pipe, of any length.
 - **Format detection** from file name and content, which also works with standard input.
+- **URLs** in place of files, for web pages and all other formats.
 - **Fast and beautiful rendering**, with scaled headings, tables, images and math.
   Images on the web are fetched only when you ask.
 - **Diagrams** in `dot`, `mermaid` and `plantuml` are drawn in place of their code.

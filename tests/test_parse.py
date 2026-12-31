@@ -306,3 +306,29 @@ def test_org_source_of_diagrams():
     made = org.source_block(text, "plantuml")
     assert "\n,* a\n,** b\n,#+x\n,,* c\n" in made
     assert org.parse(made).blocks[0].text == text
+
+
+@pytest.mark.skipif(not shutil.which("pandoc"), reason="needs pandoc")
+def test_html_tables_for_layout_and_data(ctx):
+    from many.layout import layout
+
+    def comment(width, text):
+        return (
+            f"<tr><td><table><tr><td><img src='s.gif' height='1' width='{width}'></td><td><a href='v'></a></td>"
+            f"<td><div>by {text}</div><br><div>{text} one<p>two</p><pre><code>x = 1</code></pre></div></td></tr></table></td></tr>"
+        )
+
+    data = "<table><tr><th>k</th><th>v</th></tr><tr><td>a</td><td><ul><li>p</li><li>q</li></ul></td></tr></table>"
+    grid = "<table><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>"
+    title = "<table><tr><td><span></span></td><td>title</td></tr><tr><td></td><td>points</td></tr></table>"
+    text = f"<table><tr><td>{title}<table>{comment(0, 'ann')}{comment(40, 'bob')}</table>{grid}<br>end<br><br></td></tr></table>{data}{grid}"
+    out = subprocess.run(["pandoc", "-f", "html", "-t", "json"], input=text.encode(), capture_output=True, check=True)
+    d = pandoc.parse(json.loads(out.stdout))
+    assert kinds(d) == ["Para"] * 5 + ["Code", "Quote", "Table", "Para", "Table", "Table"]
+    assert [plain(b.runs) for b in d.blocks[:5]] == ["title", "points", "by ann", "ann one", "two"]
+    assert plain(d.blocks[8].runs) == "end"
+    reply = d.blocks[6]
+    assert (reply.kind, reply.indent) == ("plain", 4) and kinds(reply) == ["Para"] * 3 + ["Code"]
+    assert plain(d.blocks[9].rows[0][1]) == "• p\n• q"
+    lines = [line.prefix + line.spans for line in layout(d, ctx).lines]
+    assert "      bob one" in ["".join(s.text for s in line) for line in lines]

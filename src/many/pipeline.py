@@ -141,7 +141,7 @@ def choose(ctx, kind, wanted=None):
 
 def run(ctx, source, stages):
     """Run stages on a source, returning a `Document` or a `TextView`."""
-    ctx.folder = source.folder
+    ctx.folder, ctx.base = source.folder, source.base
     data = source
     for step in stages:
         data = step.run(ctx, data)
@@ -182,6 +182,15 @@ def _as_file(ctx, data, suffix=""):
             fp.write(content)
 
     return ctx.cache.file(digest("input", content), suffix or ".in", make)
+
+
+def _resolved(ctx, document):
+    """The document with links that also work if it came from the web."""
+    from .remote import is_remote, resolve_links
+
+    if is_remote(ctx.base):
+        resolve_links(document.blocks, ctx.base)
+    return document
 
 
 def _command_stage(name, spec):
@@ -295,7 +304,7 @@ def _markdown(ctx, source):
     """Parse markdown in Python"""
     from .parse.markdown import parse
 
-    return parse(_as_text(source), ctx.folder)
+    return _resolved(ctx, parse(_as_text(source), ctx.base))
 
 
 @stage("org")
@@ -303,7 +312,7 @@ def _org(ctx, source):
     """Parse org in Python"""
     from .parse.org import parse
 
-    return parse(_as_text(source), ctx.folder, ctx.cfg["document.show_drawers"], ctx.cfg["org.attach_dir"])
+    return parse(_as_text(source), ctx.base, ctx.cfg["document.show_drawers"], ctx.cfg["org.attach_dir"])
 
 
 _PANDOC_FORMATS = {"markdown": "markdown+lists_without_preceding_blankline+emoji"}
@@ -325,26 +334,29 @@ def _pandoc(ctx, data):
     from .parse.pandoc import parse
     from .tools import run
 
-    path = _as_file(ctx, data)
     fmt = _pandoc_format(ctx, data)
-    with open(path, "rb") as fp:
-        key = digest("pandoc", fmt, fp.read())
+    if isinstance(data, str):
+        with open(data, "rb") as fp:
+            content = fp.read()
+    else:
+        content = data.data()
+    key = digest("pandoc", fmt, content)
     tree = ctx.cache.get_json(key)
-    folder = ctx.folder
+    folder = None  # of the images that the document contains
     if fmt in ("docx", "odt", "epub", "ipynb"):
         folder = os.path.join(ctx.cache.files, key + ".media")
-    if tree is None or (folder != ctx.folder and not os.path.isdir(folder)):
+    if tree is None or (folder and not os.path.isdir(folder)):
         import json
 
-        args = ["pandoc", "-f", fmt, "-t", "json", path]
-        if folder != ctx.folder:
+        args = ["pandoc", "-f", fmt, "-t", "json"]
+        if folder:
             os.makedirs(folder, exist_ok=True)
             args.append("--extract-media=.")
-            tree = json.loads(run(args, timeout=60, cwd=folder))
+            tree = json.loads(run(args, content, timeout=60, cwd=folder))
         else:
-            tree = json.loads(run([*args, "--sandbox"], timeout=60))
+            tree = json.loads(run([*args, "--sandbox"], content, timeout=60))
         ctx.cache.put_json(key, tree)
-    return parse(tree, folder)
+    return _resolved(ctx, parse(tree, folder or ctx.base))
 
 
 @stage("diagram")
@@ -361,7 +373,8 @@ def _image(ctx, source):
     from .doc import Document, Image
 
     path = _as_file(ctx, source)
-    return Document([Image(path, alt=os.path.basename(path), role="whole")])
+    name = os.path.basename(path) if isinstance(source, str) else source.title
+    return Document([Image(path, alt=name, role="whole")])
 
 
 # Typesetting

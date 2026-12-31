@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="scripts/docs.py">
+<title>View a URL · many</title>
+<meta name="description" content="A less-like terminal pager that renders documents, code, images and diagrams beautifully in kitty">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../style/site.css">
+</head>
+<body class="page">
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+<a class="brand" href="../index.html"><img src="../logo.svg" alt="" width="36" height="36">many</a>
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="../index.html">docs</a> / <a href="index.html">How-to guides</a> / <b>View a URL</b></nav>
+<a class="repo" href="https://github.com/brettviren/many">Repository</a>
+</header>
+<details class="tree" open>
+<summary>Contents</summary>
+<nav aria-label="Contents">
+<ul><li><a href="../README.html">README</a></li><li><a href="index.html">How-to guides</a><ul><li><a href="navigate.html">Move and search</a></li><li><a href="diagrams.html">View diagrams</a></li><li><a href="typeset.html">View typeset pages</a></li><li><a href="watch.html">Follow a file as it changes</a></li><li><a href="web.html" aria-current="page">View a URL</a></li><li><a href="highlight.html">Choose a syntax highlighter</a></li><li><a href="shell.html">Use with the shell and other programs</a></li><li><a href="configure.html">Configure</a></li></ul></li><li><a href="../design.html">Design</a></li></ul>
+</nav>
+</details>
+<main id="text">
+<h1 id="view-a-url">View a URL</h1>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> https://example.com/                          <span class="co"># web pages</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> https://example.com/notes.org                 <span class="co"># any format that a file can have</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> <span class="at">-T</span> https://example.com/paper.md               <span class="co"># typeset it</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> https://example.com/a.py b.py                 <span class="co"># mix URLs and files</span></span></code></pre></div>
+<p>URLs begin with <code>http://</code>, <code>https://</code> or <code>file://</code>. The last is the same as naming the file.</p>
+<p>The format comes from the <code>Content-Type</code> that the server sends, the name in the URL and the
+content. <code>many info URL</code> tells which it is and why. Use <code>-t TYPE</code> if it is wrong.</p>
+<p>Links go to where they would in a browser. Images of the page are fetched when you press <code>D</code>.
+<code>R</code> downloads the page again. Watching and editing need a file.</p>
+<p>The content stays in memory. Only when a helper program needs a file, as for PDF, images and
+typesetting, is it written to the <a href="configure.html">cache</a>. Relative images are missing from
+typeset pages.</p>
+<p><code>many</code> gives up on a server that is silent for <code>url.timeout</code> seconds, 20 by default.</p>
+</main>
+<footer>
+<a class="source" href="https://github.com/brettviren/many/blob/master/docs/howto/web.md">docs/howto/web.md</a>
+<nav aria-label="Neighbours"><a href="watch.html" rel="prev">← <span>Follow a file as it changes</span></a><a href="index.html">↑ up</a><a href="highlight.html" rel="next"><span>Choose a syntax highlighter</span> →</a></nav>
+</footer>
+<script>if (innerWidth < 960) document.querySelector(".tree").open = false</script>
+</body>
+</html>

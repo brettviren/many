@@ -1,4 +1,4 @@
-"""Remote images, which are downloaded only when the user asks for it."""
+"""Content on the web: documents that the user names, and their images on request."""
 
 import os
 import re
@@ -10,7 +10,7 @@ _MAX_BYTES = 50_000_000
 
 
 def is_remote(target):
-    return bool(target) and re.match(r"https?://", target, re.I) is not None
+    return isinstance(target, str) and re.match(r"https?://", target, re.I) is not None
 
 
 def suffix_of(url):
@@ -56,30 +56,90 @@ def document_urls(blocks):
     return list(found)
 
 
+def resolve(base, target):
+    """The URL that a link in the document at the URL `base` leads to."""
+    from urllib.parse import urljoin
+
+    if target[:1] in ("", "#") or re.match(r"[a-zA-Z][\w+.-]*:", target):
+        return target
+    try:
+        return urljoin(base, target)
+    except ValueError:
+        return target
+
+
+def resolve_links(part, base):
+    """Make relative links in blocks absolute, given the URL of the document."""
+    from .doc import Block, Run
+
+    if isinstance(part, Block):
+        for name in part.fields:
+            resolve_links(getattr(part, name), base)
+    elif isinstance(part, list):
+        for n, item in enumerate(part):
+            if not isinstance(item, Run):
+                resolve_links(item, base)
+            elif item.href:
+                part[n] = item._replace(href=resolve(base, item.href))
+
+
+def download(url, timeout, limit, name):
+    """Return ``(content, URL after redirection, headers)``.
+
+    `name` is what messages call it and `limit` is the most bytes to accept.
+    """
+    from http.client import HTTPException
+    from urllib.error import HTTPError, URLError
+    from urllib.parse import quote, urlsplit
+    from urllib.request import Request, urlopen
+
+    from .width import clean
+
+    parts, size = [], 0
+    try:
+        # Documents often hold spaces and other characters that need escapes.
+        split = urlsplit(url)
+        url = split._replace(netloc=split.netloc.encode("idna").decode()).geturl()
+        request = Request(quote(url, safe="%/:=&?~#+!$,;'@()*[]"), headers={"User-Agent": "many"})
+        with urlopen(request, timeout=timeout) as reply:
+            while size <= limit and (part := reply.read(1 << 20)):
+                parts.append(part)
+                size += len(part)
+            if size <= limit and reply.length:
+                raise PagerError(f"{name}: the connection was lost")
+            data, where, headers = b"".join(parts), reply.url, reply.headers
+    except HTTPError as err:
+        raise PagerError(clean(f"{name}: {err.code} {err.reason}")) from None
+    except (URLError, OSError, ValueError, HTTPException) as err:
+        raise PagerError(clean(f"{name}: {getattr(err, 'reason', None) or err}")) from None
+    if size > limit:
+        raise PagerError(f"{name}: larger than {limit // 1_000_000} MB")
+    if headers.get("Content-Encoding", "").lower() in ("gzip", "x-gzip"):
+        data = _gunzip(data, limit, name)  # not asked for, but some servers do it
+    return data, where, headers
+
+
+def _gunzip(data, limit, name):
+    import gzip
+    import io
+    import zlib
+
+    try:
+        with gzip.open(io.BytesIO(data)) as fp:
+            return fp.read(limit)
+    except (OSError, EOFError, zlib.error) as err:
+        raise PagerError(f"{name}: {err}") from None
+
+
 def fetch(cache, url, timeout):
     """Download an image, or take it from the cache, and return its path."""
     from .cache import digest
 
     def make(path):
-        from http.client import HTTPException
-        from urllib.error import HTTPError, URLError
-        from urllib.parse import quote
-        from urllib.request import Request, urlopen
-
         from .images import probe
 
         name = url.partition("?")[0].rpartition("/")[2]
-        # Documents often hold spaces and other characters that need escapes.
-        request = Request(quote(url, safe="%/:=&?~#+!$,;'@()*[]"), headers={"User-Agent": "many"})
-        try:
-            with urlopen(request, timeout=timeout) as reply:
-                data = reply.read(_MAX_BYTES + 1)
-        except HTTPError as err:
-            raise PagerError(f"{name}: {err.code} {err.reason}") from None
-        except (URLError, OSError, ValueError, HTTPException) as err:
-            raise PagerError(f"{name}: {getattr(err, 'reason', None) or err}") from None
-        if len(data) > _MAX_BYTES:
-            raise PagerError(f"{name}: larger than {_MAX_BYTES // 1_000_000} MB")
+        data = download(url, timeout, _MAX_BYTES, name)[0]
         with open(path, "wb") as fp:
             fp.write(data)
         try:

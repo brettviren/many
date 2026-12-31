@@ -19,7 +19,7 @@
 <details class="tree" open>
 <summary>Contents</summary>
 <nav aria-label="Contents">
-<ul><li><a href="README.html">README</a></li><li><a href="howto/index.html">How-to guides</a><ul><li><a href="howto/navigate.html">Move and search</a></li><li><a href="howto/diagrams.html">View diagrams</a></li><li><a href="howto/typeset.html">View typeset pages</a></li><li><a href="howto/watch.html">Follow a file as it changes</a></li><li><a href="howto/highlight.html">Choose a syntax highlighter</a></li><li><a href="howto/shell.html">Use with the shell and other programs</a></li><li><a href="howto/configure.html">Configure</a></li></ul></li><li><a href="design.html" aria-current="page">Design</a><ul class="parts"><li><a href="#flow">Flow</a></li><li><a href="#pipelines-and-stages">Pipelines and stages</a></li><li><a href="#content">Content</a></li><li><a href="#highlighting-and-themes">Highlighting and themes</a></li><li><a href="#work-in-the-background">Work in the background</a></li><li><a href="#terminal">Terminal</a></li><li><a href="#cache">Cache</a></li><li><a href="#emacs">Emacs</a></li><li><a href="#untrusted-content">Untrusted content</a></li><li><a href="#startup-time">Startup time</a></li><li><a href="#documentation">Documentation</a></li></ul></li></ul>
+<ul><li><a href="README.html">README</a></li><li><a href="howto/index.html">How-to guides</a><ul><li><a href="howto/navigate.html">Move and search</a></li><li><a href="howto/diagrams.html">View diagrams</a></li><li><a href="howto/typeset.html">View typeset pages</a></li><li><a href="howto/watch.html">Follow a file as it changes</a></li><li><a href="howto/web.html">View a URL</a></li><li><a href="howto/highlight.html">Choose a syntax highlighter</a></li><li><a href="howto/shell.html">Use with the shell and other programs</a></li><li><a href="howto/configure.html">Configure</a></li></ul></li><li><a href="design.html" aria-current="page">Design</a><ul class="parts"><li><a href="#flow">Flow</a></li><li><a href="#pipelines-and-stages">Pipelines and stages</a></li><li><a href="#content">Content</a></li><li><a href="#highlighting-and-themes">Highlighting and themes</a></li><li><a href="#work-in-the-background">Work in the background</a></li><li><a href="#terminal">Terminal</a></li><li><a href="#cache">Cache</a></li><li><a href="#emacs">Emacs</a></li><li><a href="#untrusted-content">Untrusted content</a></li><li><a href="#startup-time">Startup time</a></li><li><a href="#documentation">Documentation</a></li></ul></li></ul>
 </nav>
 </details>
 <main id="text">
@@ -122,8 +122,9 @@
 </svg>
 </div>
 <ol type="1">
-<li><code>source.py</code> reads a file or a stream, only as far as asked.</li>
-<li><code>detect.py</code> names the type from the file name, then from the content.</li>
+<li><code>source.py</code> reads a file or a stream, only as far as asked. The content of a URL is kept in memory.</li>
+<li><code>detect.py</code> names the type from the file name, then from the content. For a URL, what the
+server says decides if the name does not, and tells a web page about a file from the file.</li>
 <li><code>pipeline.py</code> picks a pipeline for the type and runs its stages.</li>
 <li>The result is a <code>Document</code> (<code>doc.py</code>) or a <code>TextView</code> (<code>view.py</code>).</li>
 <li><code>layout.py</code> turns a <code>Document</code> into display lines for the current width.</li>
@@ -177,7 +178,8 @@ in the user's private runtime directory and its name holds a hash of the elisp, 
 version gets a new daemon. It reads none of the user's Emacs files.</p>
 <h2 id="untrusted-content">Untrusted content</h2>
 <p>Files are only data. Control characters are shown, not sent. Remote images are
-fetched only when the user presses <code>D</code>. Org source blocks and evaluating macros are not run. LaTeX runs without shell
+fetched only when the user presses <code>D</code>. Relative links and images of a document from a URL
+resolve against that URL (<code>Context.base</code>), never to local files. Org source blocks and evaluating macros are not run. LaTeX runs without shell
 escape and without a project's <code>latexmkrc</code>. PlantUML runs in its sandbox profile.</p>
 <h2 id="startup-time">Startup time</h2>
 <p>Modules import heavy dependencies inside functions. Check with

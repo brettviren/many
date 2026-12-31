@@ -26,6 +26,7 @@ class Context:
         self.rows = 24
         self.zoom = 1.0
         self.folder = "."
+        self.base = "."  # folder or URL that links and images are relative to
         self.filetype = None
         self.mouse = False  # source blocks get a button to copy them
         self.fresh = False  # do not reuse typeset results

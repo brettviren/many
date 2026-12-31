@@ -19,7 +19,7 @@
 <details class="tree" open>
 <summary>Contents</summary>
 <nav aria-label="Contents">
-<ul><li><a href="README.html" aria-current="page">README</a><ul class="parts"><li><a href="#install">Install</a></li><li><a href="#features">Features</a></li><li><a href="#more">More</a></li><li><a href="#license">License</a></li></ul></li><li><a href="howto/index.html">How-to guides</a><ul><li><a href="howto/navigate.html">Move and search</a></li><li><a href="howto/diagrams.html">View diagrams</a></li><li><a href="howto/typeset.html">View typeset pages</a></li><li><a href="howto/watch.html">Follow a file as it changes</a></li><li><a href="howto/highlight.html">Choose a syntax highlighter</a></li><li><a href="howto/shell.html">Use with the shell and other programs</a></li><li><a href="howto/configure.html">Configure</a></li></ul></li><li><a href="design.html">Design</a></li></ul>
+<ul><li><a href="README.html" aria-current="page">README</a><ul class="parts"><li><a href="#install">Install</a></li><li><a href="#features">Features</a></li><li><a href="#more">More</a></li><li><a href="#license">License</a></li></ul></li><li><a href="howto/index.html">How-to guides</a><ul><li><a href="howto/navigate.html">Move and search</a></li><li><a href="howto/diagrams.html">View diagrams</a></li><li><a href="howto/typeset.html">View typeset pages</a></li><li><a href="howto/watch.html">Follow a file as it changes</a></li><li><a href="howto/web.html">View a URL</a></li><li><a href="howto/highlight.html">Choose a syntax highlighter</a></li><li><a href="howto/shell.html">Use with the shell and other programs</a></li><li><a href="howto/configure.html">Configure</a></li></ul></li><li><a href="design.html">Design</a></li></ul>
 </nav>
 </details>
 <main id="text">
@@ -33,7 +33,8 @@ output.</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> README.md            <span class="co"># rendered markdown; org, code, PDF, images ... too</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> <span class="at">-T</span> paper.org         <span class="co"># typeset to PDF and show the pages</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> <span class="at">--watch</span> notes.md     <span class="co"># refresh as the file is saved</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">-p</span> <span class="kw">|</span> <span class="ex">many</span>         <span class="co"># stands in for less</span></span></code></pre></div>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">many</span> https://example.com/ <span class="co"># a web page, or a URL of any other format</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> log <span class="at">-p</span> <span class="kw">|</span> <span class="ex">many</span>         <span class="co"># stands in for less</span></span></code></pre></div>
 <p>Press <code>h</code> for the key bindings, which follow <code>less</code> and Emacs.</p>
 <p><a href="screenshots/markdown.png" class="shot"><img src="screenshots/markdown.png" alt="A markdown file shown by many" /></a></p>
 <h2 id="install">Install</h2>
@@ -42,12 +43,16 @@ output.</p>
 <p>This needs Python 3.11 or newer. Other programs add features when present:
 <code>pandoc</code>, LaTeX, <code>rsvg-convert</code>, <code>pdftoppm</code>, <code>dot</code>, <code>mmdr</code>, <code>plantuml</code> and <code>emacs</code>.
 <code>many config check</code> lists which were found.</p>
+<p>The manual page is installed too, but <code>uv</code> leaves it where <code>man</code> does not look. To use <code>man many</code>:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/.local/share/man/man1</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ln</span> <span class="at">-s</span> <span class="st">&quot;</span><span class="va">$(</span><span class="ex">uv</span> tool dir<span class="va">)</span><span class="st">/many/share/man/man1/many.1&quot;</span> ~/.local/share/man/man1/</span></code></pre></div>
 <p>To have <code>man</code>, <code>git</code> and other programs use it, set <code>PAGER=many</code>.</p>
 <h2 id="features">Features</h2>
 <ul>
 <li><strong>Mostly a drop-in replacement for <code>less</code></strong>: its keys and common options, <code>LESS</code>, and
 input from a pipe, of any length.</li>
 <li><strong>Format detection</strong> from file name and content, which also works with standard input.</li>
+<li><strong>URLs</strong> in place of files, for web pages and all other formats.</li>
 <li><strong>Fast and beautiful rendering</strong>, with scaled headings, tables, images and math.
 Images on the web are fetched only when you ask.</li>
 <li><strong>Diagrams</strong> in <code>dot</code>, <code>mermaid</code> and <code>plantuml</code> are drawn in place of their code.</li>

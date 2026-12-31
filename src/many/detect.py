@@ -184,6 +184,28 @@ _MAGIC = (
     (b"%PDF-", "pdf"),
     (b"%!PS", "postscript"),
 )
+# Types that servers name, where these say more than the content does.
+_MIMES = {
+    "text/html": "html",
+    "application/xhtml+xml": "html",
+    "text/markdown": "markdown",
+    "text/x-markdown": "markdown",
+    "text/org": "org",
+    "text/x-org": "org",
+    "text/x-rst": "rst",
+    "text/prs.fallenstein.rst": "rst",
+    "text/x-tex": "latex",
+    "application/x-tex": "latex",
+    "application/x-latex": "latex",
+    "text/vnd.graphviz": "dot",
+    "application/pdf": "pdf",
+    "application/postscript": "postscript",
+    "application/epub+zip": "epub",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.oasis.opendocument.text": "odt",
+    "application/x-ipynb+json": "ipynb",
+    "image/svg+xml": "svg",
+}
 # Names used in code blocks, mode lines and shells for Pygments' languages.
 ALIASES = {
     "emacs-lisp": "elisp", "c++": "cpp", "sh": "bash", "shell": "bash", "shell-script": "bash", "ksh": "bash",
@@ -370,6 +392,23 @@ def _by_pygments(name):
     return _typed(cls.aliases[0], "file name known to Pygments")
 
 
+def _by_mime(mime):
+    """Type of what a server calls by a name that is not vague, or None."""
+    kind = _MIMES.get(mime) or ("image" if mime and mime.startswith("image/") else None)
+    return _typed(kind, f"Content-Type {mime}") if kind else None
+
+
+def _language_by_mime(mime):
+    from pygments.lexers import get_lexer_for_mimetype
+    from pygments.util import ClassNotFound
+
+    try:
+        names = get_lexer_for_mimetype(mime).aliases
+    except ClassNotFound:
+        return None
+    return _typed(names[0], f"Content-Type {mime}") if names and names[0] != "text" else None
+
+
 def detect(source, override=None, patterns=None):
     """Return the `FileType` of a `Source`."""
     if override:
@@ -377,6 +416,12 @@ def detect(source, override=None, patterns=None):
     head = source.head()
     name = source.display_name
     named = by_name(name, patterns) if name else None
+    claimed = _by_mime(source.mimetype)
+    # Web pages about a file, or made by a program, can have its name.
+    if claimed and claimed.name == "html" and re.search(rb"<(?:!doctype\s+html|html|head|body)[\s>]", head, re.I):
+        return claimed
+    if claimed and named is None:
+        return claimed
     found = None
     if named is None or named.name in ("text", "man?", "image", "pdf") or b"\x00" in head[:1024]:
         found = by_content(head)
@@ -390,6 +435,10 @@ def detect(source, override=None, patterns=None):
         return found
     if named is not None:
         return named
+    if source.mimetype:
+        found = _language_by_mime(source.mimetype)
+        if found:
+            return found
     if name:
         found = _by_pygments(name)
         if found:

@@ -199,3 +199,17 @@ def test_share_fits():
 
 def test_math_text():
     assert math_text(r"\alpha_i \le \beta^2") == "αᵢ ≤ β²"
+
+
+def test_table_column_of_blank_cells(ctx):
+    from many.doc import Document, Run, Table
+
+    table = Table([], [[[Run("a")], [Run("\n")]], [[Run("b")], []]], [None, None])
+    assert layout(Document([table]), ctx)
+
+
+def test_no_break_space_before_a_link(ctx):
+    from many.doc import Document, Para, Run
+
+    runs = [Run("a "), Run("\xa0"), Run("help", ("link",), "x"), Run(" b")]
+    assert "".join(s.text for s in layout(Document([Para(runs)]), ctx).line(0).spans) == "a \xa0help b"

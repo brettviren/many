@@ -47,9 +47,12 @@ class Code(Block):
 
 
 class Quote(Block):
-    """`kind` is "quote" or an admonition such as "note"."""
+    """`kind` is "quote", an admonition such as "note", or "plain".
 
-    __slots__ = fields = ("blocks", "kind", "title")
+    The last has no decoration, only an `indent` in columns if that is given.
+    """
+
+    __slots__ = fields = ("blocks", "kind", "title", "indent")
 
 
 class Item(Block):

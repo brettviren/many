@@ -20,6 +20,7 @@ from ..doc import (
     link_urls,
     plain,
 )
+from ..remote import is_remote, resolve
 
 _HEADING = re.compile(r"(\*+) +(.*)$")
 _KEYWORD = re.compile(r"\s*#\+(\w+)(?:\[[^\]]*\])?:\s*(.*)$")
@@ -457,13 +458,15 @@ class _Reader:
             folders += [os.path.join(base, part) for base in self.attach_dirs for part in parts]
         self.entries.append((level, folders))
 
+    def locate(self, *parts):
+        """Path of a file named by the document, or its URL if the document has one."""
+        if is_remote(self.folder):
+            return resolve(self.folder, "/".join(p.rstrip("/") for p in parts))
+        return os.path.normpath(os.path.join(self.folder, *map(os.path.expanduser, parts)))
+
     def attachment(self, name):
         """Path of an attachment of the current entry or one that holds it."""
-        paths = [
-            os.path.normpath(os.path.join(self.folder, os.path.expanduser(folder), name))
-            for _, folders in reversed(self.entries)
-            for folder in folders
-        ]
+        paths = [self.locate(folder, name) for _, folders in reversed(self.entries) for folder in folders]
         # If there is no such file then the view tells so.
         return next((p for p in paths if os.path.exists(p)), paths[0] if paths else None)
 
@@ -479,7 +482,7 @@ class _Reader:
         target = target.removeprefix("file:")
         if re.match(r"[a-zA-Z][\w+.-]*:", target) or not _IMAGE.search(target):
             return None
-        return os.path.normpath(os.path.join(self.folder, os.path.expanduser(target)))
+        return self.locate(target)
 
     def inline(self, text, roles=(), breaks=False):
         out, pos = [], 0
@@ -504,6 +507,8 @@ class _Reader:
         if m["link"]:
             target = m["link"].replace("\\", "")
             path = self.local_image(target, m["desc"])
+            if is_remote(self.folder) and re.match(r"file:(?!/)|\.{0,2}/", target):
+                target = resolve(self.folder, target.removeprefix("file:"))
             if path:
                 return [Run(os.path.basename(path), (*roles, "image"), target, path)]
             text = m["desc"] or re.sub(r"^(?:file|id):", "", target)

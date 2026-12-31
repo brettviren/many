@@ -492,7 +492,7 @@ class Viewer:
         elif self.cfg["status"] == "minimal":
             left.append(Span(" " + ("(END)" if self.at_end() else ":"), name))
         else:
-            title = "Help: press q to return" if self.help_from is not None else os.path.basename(self.file.source.name)
+            title = "Help: press q to return" if self.help_from is not None else self.file.source.title
             if len(self.files) > 1 and self.help_from is None:
                 title += f" ({self.at + 1}/{len(self.files)})"
             left.append(Span(f" {clean(title)} ", name))
@@ -722,7 +722,7 @@ class Viewer:
         if state.view is None:
             from .doc import Document, Para, Run
 
-            text = [Run(f"Making the {job.name} view of {os.path.basename(state.source.name)}…", ("italic",))]
+            text = [Run(f"Making the {job.name} view of {state.source.title}…", ("italic",))]
             state.view = self.lay(Document([Para(text)]), state)
 
         def then(result, error):
@@ -852,15 +852,40 @@ class Viewer:
             except PagerError as err:
                 self.say(str(err), True)
                 return
-            self.ctx.fresh = fresh
-            self.failed.clear()
-            self.ctx.forget_failures()
-            try:
-                self.render(keep=True)
-            finally:
-                self.ctx.fresh = False
+            self.render_again(fresh)
         if self.follow:
             self.goto(*self.last_position())
+
+    def render_again(self, fresh):
+        self.ctx.fresh = fresh
+        self.failed.clear()
+        self.ctx.forget_failures()
+        try:
+            self.render(keep=True)
+        finally:
+            self.ctx.fresh = False
+
+    def download_again(self):
+        """Replace the content of a URL by what it is now."""
+        state = self.file
+        if state.busy:
+            return
+        state.busy = "downloading…"
+
+        def then(reply, error):
+            state.busy = None
+            if error:
+                return self.say(error, True)
+            state.source.install(reply)
+            # Another file or the help may be shown by now.
+            shown, self.at = self.at, self.files.index(state)
+            try:
+                self.render_again(True)
+            finally:
+                self.at = shown
+                self.row_cache.clear()
+
+        self.submit(state.source.download, "download", then)
 
     # Searching
 
@@ -1505,7 +1530,7 @@ class Viewer:
 
     def do_toggle_watch(self, _):
         if self.file.source.path is None:
-            return self.say("Can not watch standard input", True)
+            return self.say(f"Can not watch {self.file.source.origin}", True)
         self.watch = not self.watch
         return self.say("Watching for changes" if self.watch else "Not watching")
 
@@ -1517,6 +1542,8 @@ class Viewer:
         self.say("Following; F or C-c stops" if self.follow else "Not following")
 
     def do_reload(self, _):
+        if self.file.source.url:
+            return self.download_again()
         if self.file.source.path is None:
             return self.say("Can not read standard input again", True)
         return self.reload(fresh=True)
@@ -1533,7 +1560,7 @@ class Viewer:
 
         path = self.file.source.path
         if path is None:
-            return self.say("Can not edit standard input", True)
+            return self.say(f"Can not edit {self.file.source.origin}", True)
         editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
         line = [] if self.view.is_document else [f"+{self.file.top + 1}"]
         self.leave()

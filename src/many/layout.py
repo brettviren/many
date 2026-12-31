@@ -146,7 +146,7 @@ class _Layout:
             if word is None:
                 end("\n")
                 continue
-            if word[0].text.isspace():
+            if word[0].text[0] in " \t":  # not a no-break space, which is part of a word
                 gap = Span(" ", word[0].style)
                 continue
             size = sum(self.cells(t, s, measure) for t, s in word)
@@ -276,7 +276,11 @@ class _Layout:
 
     def _quote(self, block, width, depth):
         if block.kind == "plain":
-            return self.section(self.nested(block.blocks, width, depth))
+            indent = min(block.indent or 0, width // 2)
+            lines = self.section(self.nested(block.blocks, width - indent, depth))
+            for line in lines if indent else ():
+                line.prefix = [Span(" " * indent, PLAIN), *line.prefix]
+            return lines
         bar = self.style("quote.bar" if block.kind == "quote" else block.kind)
         lines = []
         title = self.spans([Run(block.title)], self.style(block.kind)) if block.title else []
@@ -374,10 +378,7 @@ class _Layout:
             max(max((self.measure(x) for x in _split_breaks(r[c])), default=0) for r in cells) for c in range(columns)
         ]
         natural = [max(1, n) for n in natural]
-        smallest = [
-            max(1, *(self.measure(w) for r in cells for w in _words(r[c]) if w)) if any(r[c] for r in cells) else 1
-            for c in range(columns)
-        ]
+        smallest = [max((1, *(self.measure(w) for r in cells for w in _words(r[c]) if w))) for c in range(columns)]
         sizes = _share(natural, smallest, width - 3 * columns - 1)
         aligns = list(block.aligns or ()) + [None] * columns
         border = self.style("table.border")
